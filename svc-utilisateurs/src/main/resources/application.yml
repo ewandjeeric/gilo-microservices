@@ -1,6 +1,6 @@
 # Service Utilisateurs et authentification
 server:
-  port: ${PORT:8881}
+  port: 8881
   forward-headers-strategy: framework
 
 spring:
@@ -11,10 +11,10 @@ spring:
     # depuis le dossier du service ou depuis la racine du dépôt (IDE)
     import: optional:file:application-local.yml,optional:file:svc-utilisateurs/application-local.yml
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/gilodb?currentSchema=utilisateurs}
-    username: ${DB_USER:gilouser}
+    url: jdbc:postgresql://localhost:5433/gilodb
+    username: gilouser
     # Jamais dans le dépôt : variable DB_PASSWORD ou application-local.yml
-    password: ${DB_PASSWORD:}
+    password: Express@1234
   jpa:
     open-in-view: false
     hibernate:
@@ -33,10 +33,10 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
   rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASSWORD:guest}
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
     listener:
       simple:
         default-requeue-rejected: false
@@ -63,7 +63,7 @@ logging:
 gilo:
   fuseau: Africa/Douala
   stockage:
-    racine: ${STOCKAGE_RACINE:./donnees/fichiers}
+    racine: C:/data/gilodata
   securite:
     routes-publiques: /api/v1/auth/**,/.well-known/jwks.json
   evenements:
@@ -72,11 +72,11 @@ gilo:
     abonnements: logements.LogementCree,logements.LogementModifie,logements.LogementSupprime
   auth:
     # Doit être identique à issuer-uri de la passerelle et des autres services
-    emetteur: ${GILO_AUTH_EMETTEUR:http://localhost}
+    emetteur: http://localhost
     # JWK EC P-256 avec partie privée ; vide = clé temporaire (développement)
-    cle-signature: ${GILO_AUTH_CLE_SIGNATURE:}
-    secret-codes: ${GILO_AUTH_SECRET_CODES:changez-ce-secret-de-developpement}
-    cle-chiffrement-mfa: ${GILO_AUTH_CLE_MFA:}
+    cle-signature: ${GILO_AUTH_CLE_SIGNATURE:{"kty":"EC","crv":"P-256","use":"sig","kid":"d2ba0c41-75d2-4b2b-ae16-1dfcad3025b5","x":"WqsfTrmUyEL86oS6PWKl_qZYRN-mM1gQ8bXfnqVouEY","y":"1KUNEaCHhO7YWA7HUFo5WMjfP-TK38_2wLP14lu8bCg","d":"Ym9kfjrdh06KmT9uk2KAPelqZOvITR6ZWJGADUgL_cE"}}
+    secret-codes: ${GILO_AUTH_SECRET_CODES:Dw3ocbQJUZK7jtktHujCQBguRloWwUsERKimXT3VS5-Z1PJEkktH3CvoSfJO21dj}
+    cle-chiffrement-mfa: ${GILO_AUTH_CLE_MFA:kNkmx2aICzNc+INxN3oNFlRm+lliEbANA1GDQF0Ow+o=}
     duree-jeton-acces: 15m
     duree-session: 30d
     duree-code: 15m
