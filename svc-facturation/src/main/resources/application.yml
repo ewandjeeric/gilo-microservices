@@ -1,15 +1,20 @@
 # Service Facturation et paiements
 server:
-  port: 8883
+  port: ${PORT:8883}
   forward-headers-strategy: framework
 
 spring:
   application:
     name: svc-facturation
+  config:
+    # Valeurs locales non versionnées (mots de passe, clés), lues si le fichier existe : lancement
+    # depuis le dossier du service ou depuis la racine du dépôt (IDE)
+    import: optional:file:application-local.yml,optional:file:svc-facturation/application-local.yml
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/gilodb
-    username: gilouser
-    password: Express@1234
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/gilodb?currentSchema=facturation}
+    username: ${DB_USER:gilouser}
+    # Jamais dans le dépôt : variable DB_PASSWORD ou application-local.yml
+    password: ${DB_PASSWORD:}
   jpa:
     open-in-view: false
     hibernate:
@@ -19,15 +24,19 @@ spring:
     baseline-on-migrate: true
     baseline-version: 0
     locations: classpath:db/commun,classpath:db/migration
+    # Schéma propre au service : tables et historique Flyway séparés des autres services
+    schemas: facturation
+    default-schema: facturation
+    create-schemas: true
   servlet:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
   rabbitmq:
-    host: localhost
-    port: 5672
-    username: guest
-    password: guest
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
     listener:
       simple:
         default-requeue-rejected: false
@@ -41,8 +50,8 @@ spring:
       resourceserver:
         jwt:
           # Clés publiques du service Utilisateurs et authentification
-          jwk-set-uri: http://localhost:8881/.well-known/jwks.json
-          issuer-uri: http://localhost
+          jwk-set-uri: ${GILO_JWKS_URI:http://localhost:8881/.well-known/jwks.json}
+          issuer-uri: ${GILO_AUTH_EMETTEUR:http://localhost}
           jws-algorithms: ES256
 
 management:

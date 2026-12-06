@@ -1,0 +1,14 @@
+# Valeurs locales de svc-notifications. Copier ce fichier en « application-local.yml » dans ce même dossier
+# (svc-notifications/) : il est lu au démarrage s'il existe et n'est jamais versionné (.gitignore).
+spring:
+  datasource:
+    password: mot-de-passe-de-gilouser
+  # Mailpit en local (docker compose up -d mailpit) : e-mails visibles sur http://localhost:8025
+  mail:
+    host: localhost
+    port: 1025
+
+gilo:
+  notifications:
+    # Affiche les codes SMS simulés dans les journaux (développement uniquement)
+    journaliser-contenu: true

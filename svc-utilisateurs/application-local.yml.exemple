@@ -1,0 +1,14 @@
+# Valeurs locales de svc-utilisateurs. Copier ce fichier en « application-local.yml » dans ce même dossier
+# (svc-utilisateurs/) : il est lu au démarrage s'il existe et n'est jamais versionné (.gitignore).
+spring:
+  datasource:
+    password: mot-de-passe-de-gilouser
+
+gilo:
+  stockage:
+    racine: C:/data/gilodata
+  auth:
+    # Générer des valeurs propres (voir README) ; vides = clés temporaires de développement
+    cle-signature: ''
+    secret-codes: une-longue-valeur-aleatoire-de-48-caracteres-minimum
+    cle-chiffrement-mfa: ''

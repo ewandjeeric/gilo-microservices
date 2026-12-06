@@ -1,6 +1,6 @@
 # Passerelle d'API GILO
 server:
-  port: 8880
+  port: ${PORT:8880}
   forward-headers-strategy: native
 
 spring:
@@ -10,8 +10,8 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: http://localhost:8881/.well-known/jwks.json
-          issuer-uri: http://localhost
+          jwk-set-uri: ${GILO_JWKS_URI:http://localhost:8881/.well-known/jwks.json}
+          issuer-uri: ${GILO_AUTH_EMETTEUR:http://localhost}
           jws-algorithms: ES256
   cloud:
     gateway:
@@ -20,7 +20,7 @@ spring:
           globalcors:
             cors-configurations:
               '[/**]':
-                allowed-origins: http://localhost
+                allowed-origins: ${GILO_ORIGINES_WEB:http://localhost}
                 allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
                 allowed-headers: "*"
                 exposed-headers: X-Correlation-Id
@@ -28,22 +28,22 @@ spring:
           # L'ordre compte : les chemins de facturation et de notifications passent avant /logements/** et /moi/**
           routes:
             - id: facturation
-              uri: http://localhost:8883
+              uri: ${SVC_FACTURATION:http://localhost:8883}
               order: 1
               predicates:
                 - Path=/api/v1/logements/*/factures/**,/api/v1/logements/*/paiements/**,/api/v1/logements/*/parametres-facturation,/api/v1/factures/**,/api/v1/paiements/**,/api/v1/moi/factures/**,/api/v1/moi/paiements/**
             - id: notifications
-              uri: http://localhost:8884
+              uri: ${SVC_NOTIFICATIONS:http://localhost:8884}
               order: 2
               predicates:
                 - Path=/api/v1/moi/notifications/**,/api/v1/moi/appareils/**
             - id: logements
-              uri: http://localhost:8882
+              uri: ${SVC_LOGEMENTS:http://localhost:8882}
               order: 3
               predicates:
                 - Path=/api/v1/logements/**,/api/v1/locations/**,/api/v1/moi/locations/**
             - id: utilisateurs
-              uri: http://localhost:8881
+              uri: ${SVC_UTILISATEURS:http://localhost:8881}
               order: 4
               predicates:
                 - Path=/api/v1/auth/**,/api/v1/moi/**,/api/v1/collaborations/**,/.well-known/jwks.json

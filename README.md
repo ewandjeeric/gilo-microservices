@@ -31,6 +31,22 @@ sources du répertoire local `../gilo-commun` (build-helper-maven-plugin, voir l
 hérite de ses dépendances par le pom parent. Le dépôt doit donc garder sa structure (services et gilo-commun
 côte à côte). Dans l'IDE, ouvrir le `pom.xml` racine.
 
+## Lancement local (sans Docker pour les services)
+
+Ports : passerelle 8880, utilisateurs 8881, logements 8882, facturation 8883, notifications 8884.
+Base PostgreSQL `gilodb` (localhost:5433, utilisateur `gilouser`) : chaque service travaille dans **son propre
+schéma** (`utilisateurs`, `logements`, `facturation`, `notifications`), créé par Flyway au premier démarrage.
+L'utilisateur `gilouser` doit donc avoir le droit de créer des schémas dans `gilodb`.
+
+1. Dans chaque dossier `svc-*`, copier `application-local.yml.exemple` en `application-local.yml` et y mettre le
+   mot de passe de la base (et, pour svc-utilisateurs, les clés). Ce fichier n'est jamais versionné.
+2. Démarrer RabbitMQ (et Mailpit pour les e-mails) : `docker compose up -d rabbitmq mailpit`.
+3. Lancer svc-utilisateurs, puis les autres services, puis la passerelle.
+
+Toutes les valeurs se surchargent aussi par variables d'environnement (`DB_URL`, `DB_USER`, `DB_PASSWORD`,
+`RABBITMQ_*`, `GILO_AUTH_EMETTEUR`, `GILO_JWKS_URI`, `PORT`…). `GILO_AUTH_EMETTEUR` (défaut `http://localhost`)
+doit avoir la même valeur pour tous les services et la passerelle.
+
 ## Organisation du dépôt
 
 | Module | Port | Base | Rôle |

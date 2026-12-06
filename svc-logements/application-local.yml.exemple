@@ -1,0 +1,9 @@
+# Valeurs locales de svc-logements. Copier ce fichier en « application-local.yml » dans ce même dossier
+# (svc-logements/) : il est lu au démarrage s'il existe et n'est jamais versionné (.gitignore).
+spring:
+  datasource:
+    password: mot-de-passe-de-gilouser
+
+gilo:
+  stockage:
+    racine: C:/data/gilodata
