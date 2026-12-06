@@ -11,7 +11,8 @@ spring:
     # depuis le dossier du service ou depuis la racine du dépôt (IDE)
     import: optional:file:application-local.yml,optional:file:svc-utilisateurs/application-local.yml
   datasource:
-    url: jdbc:postgresql://localhost:5433/gilodb
+    # currentSchema : les tables de ce service sont dans le schéma « utilisateurs » (voir flyway.schemas)
+    url: jdbc:postgresql://localhost:5433/gilodb?currentSchema=utilisateurs
     username: gilouser
     # Jamais dans le dépôt : variable DB_PASSWORD ou application-local.yml
     password: Express@1234
@@ -81,3 +82,5 @@ gilo:
     duree-session: 30d
     duree-code: 15m
     codes-par-heure: 5
+    # Écrit chaque code envoyé dans les journaux de ce service : développement uniquement
+    journaliser-codes: ${GILO_AUTH_JOURNALISER_CODES:true}
