@@ -1,15 +1,15 @@
 # Service Notifications
 server:
-  port: ${PORT:8084}
+  port: 8884
   forward-headers-strategy: framework
 
 spring:
   application:
     name: svc-notifications
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/gilo_notifications}
-    username: ${DB_USER:gilo_notifications}
-    password: ${DB_PASSWORD:gilo}
+    url: jdbc:postgresql://localhost:5433/gilodb
+    username: gilouser
+    password: Express@1234
   jpa:
     open-in-view: false
     hibernate:
@@ -24,10 +24,10 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
   rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:gilo}
-    password: ${RABBITMQ_PASSWORD:gilo}
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
     listener:
       simple:
         default-requeue-rejected: false
@@ -52,8 +52,8 @@ spring:
       resourceserver:
         jwt:
           # Clés publiques du service Utilisateurs et authentification
-          jwk-set-uri: ${GILO_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
-          issuer-uri: ${GILO_AUTH_EMETTEUR:https://api.gilo.cm}
+          jwk-set-uri: http://localhost:8881/.well-known/jwks.json
+          issuer-uri: localhost
           jws-algorithms: ES256
 
 management:
