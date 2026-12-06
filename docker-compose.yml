@@ -51,7 +51,7 @@ services:
     environment:
       <<: *env
       PORT: "8081"
-      DB_URL: jdbc:postgresql://postgres:5432/gilo_utilisateurs
+      DB_URL: jdbc:postgresql://postgres:5432/gilo_utilisateurs?currentSchema=utilisateurs
       DB_USER: gilo_utilisateurs
       GILO_AUTH_CLE_SIGNATURE: ${GILO_AUTH_CLE_SIGNATURE}
       GILO_AUTH_SECRET_CODES: ${GILO_AUTH_SECRET_CODES}
@@ -65,7 +65,7 @@ services:
     environment:
       <<: *env
       PORT: "8082"
-      DB_URL: jdbc:postgresql://postgres:5432/gilo_logements
+      DB_URL: jdbc:postgresql://postgres:5432/gilo_logements?currentSchema=logements
       DB_USER: gilo_logements
     volumes:
       - fichiers-logements:/donnees/fichiers
@@ -76,7 +76,7 @@ services:
     environment:
       <<: *env
       PORT: "8083"
-      DB_URL: jdbc:postgresql://postgres:5432/gilo_facturation
+      DB_URL: jdbc:postgresql://postgres:5432/gilo_facturation?currentSchema=facturation
       DB_USER: gilo_facturation
 
   svc-notifications:
@@ -85,7 +85,7 @@ services:
     environment:
       <<: *env
       PORT: "8084"
-      DB_URL: jdbc:postgresql://postgres:5432/gilo_notifications
+      DB_URL: jdbc:postgresql://postgres:5432/gilo_notifications?currentSchema=notifications
       DB_USER: gilo_notifications
       # Développement : les codes SMS simulés apparaissent dans « docker compose logs svc-notifications »
       GILO_NOTIFICATIONS_JOURNALISERCONTENU: "true"
