@@ -1,0 +1,4509 @@
+{
+  "info": {
+    "_postman_id": "daae6183-fe16-43d7-9e7d-bd9da7592c6b",
+    "name": "GILO API v1 – micro-services, phase 1",
+    "description": "Scénario complet de l'API GILO à travers la passerelle : inscription et connexion (jetons GILO), renouvellement et détection de vol de jeton, logements, locataires, collaborateurs, factures, paiements partiels et d'avance, PDF, notifications, double authentification et mot de passe.\n\n**Préparation**\n1. `docker compose up -d --build`, puis `docker compose logs -f svc-notifications` pour lire les codes SMS simulés.\n2. Importer cette collection et l'environnement « GILO local ».\n3. Exécuter les dossiers dans l'ordre. Dans « 01 Inscriptions », copier chaque code dans la variable `code_…` avant d'envoyer la vérification.\n4. Ensuite, la suite peut tourner dans le lanceur (Runner), sauf le dossier 05 (images à choisir) et la réinitialisation du mot de passe (code SMS).\n\nLes services communiquent par événements : quelques requêtes attendent 2,5 s pour laisser les copies locales se mettre à jour.\n\n`base_url` vaut http://localhost (Nginx) ou http://localhost:8080 (passerelle lancée directement).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "00 Préparation",
+      "item": [
+        {
+          "name": "Clés publiques (prépare les données de test)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/.well-known/jwks.json"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Données uniques à chaque exécution : téléphones camerounais et e-mails aléatoires",
+                  "const n = () => Math.floor(Math.random() * 90000000 + 10000000);",
+                  "const s = Date.now().toString(36);",
+                  "['bailleur', 'locataire', 'collaborateur'].forEach(r => {",
+                  "  pm.collectionVariables.set('tel_' + r, '6' + n());",
+                  "  pm.collectionVariables.set('email_' + r, `gilo.${r}.${s}@exemple.cm`);",
+                  "});",
+                  "pm.collectionVariables.set('mot_de_passe', 'Gilo2026!');",
+                  "const d = new Date();",
+                  "const premier = new Date(d.getFullYear(), d.getMonth(), 1);",
+                  "pm.collectionVariables.set('debut_location', premier.toISOString().slice(0, 10));",
+                  "pm.collectionVariables.set('loyer', '100000');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Clé de signature publiée (ES256)\", () => pm.expect(pm.response.json().keys[0].kty).to.eql(\"EC\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 Inscriptions",
+      "item": [
+        {
+          "name": "Inscription – consentement manquant (422 attendu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/inscription"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telephone\": \"699000000\",\n  \"motDePasse\": \"Gilo2026!\",\n  \"prenom\": \"Test\",\n  \"nom\": \"Refus\",\n  \"consentement\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Requête refusée\", () => pm.expect(pm.response.code).to.be.oneOf([400, 422]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscription bailleur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/inscription"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Crée le compte en attente et envoie un code par SMS (événement CodeVerificationDemande). En développement, le code apparaît dans les journaux : `docker compose logs svc-notifications | grep \"Code GILO\"`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telephone\": \"{{tel_bailleur}}\",\n  \"email\": \"{{email_bailleur}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"prenom\": \"Eric\",\n  \"nom\": \"Ewandje\",\n  \"langue\": \"fr\",\n  \"consentement\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('inscription_bailleur', pm.response.json().inscriptionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vérification du code bailleur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/verification"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "⚠️ Avant d'envoyer : copiez le code à 6 chiffres des journaux dans la variable de collection `code_bailleur`. La réponse contient déjà les jetons (l'utilisateur est connecté).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inscriptionId\": \"{{inscription_bailleur}}\",\n  \"code\": \"{{code_bailleur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('code_bailleur')) { console.warn('Renseignez la variable code_bailleur avec le code reçu (journaux de l\\'API)'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('id_bailleur', j.utilisateurId);",
+                  "pm.collectionVariables.set('jeton_bailleur', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_bailleur', j.jetonRenouvellement);",
+                  "pm.test('Connecté dès la vérification', () => pm.expect(j.roles).to.include.members(['bailleur', 'locataire']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscription locataire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/inscription"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Crée le compte en attente et envoie un code par SMS (événement CodeVerificationDemande). En développement, le code apparaît dans les journaux : `docker compose logs svc-notifications | grep \"Code GILO\"`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telephone\": \"{{tel_locataire}}\",\n  \"email\": \"{{email_locataire}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"prenom\": \"Aline\",\n  \"nom\": \"Ngo\",\n  \"langue\": \"fr\",\n  \"consentement\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('inscription_locataire', pm.response.json().inscriptionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vérification du code locataire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/verification"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "⚠️ Avant d'envoyer : copiez le code à 6 chiffres des journaux dans la variable de collection `code_locataire`. La réponse contient déjà les jetons (l'utilisateur est connecté).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inscriptionId\": \"{{inscription_locataire}}\",\n  \"code\": \"{{code_locataire}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('code_locataire')) { console.warn('Renseignez la variable code_locataire avec le code reçu (journaux de l\\'API)'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('id_locataire', j.utilisateurId);",
+                  "pm.collectionVariables.set('jeton_locataire', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_locataire', j.jetonRenouvellement);",
+                  "pm.test('Connecté dès la vérification', () => pm.expect(j.roles).to.include.members(['bailleur', 'locataire']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscription collaborateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/inscription"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Crée le compte en attente et envoie un code par SMS (événement CodeVerificationDemande). En développement, le code apparaît dans les journaux : `docker compose logs svc-notifications | grep \"Code GILO\"`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telephone\": \"{{tel_collaborateur}}\",\n  \"email\": \"{{email_collaborateur}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"prenom\": \"Paul\",\n  \"nom\": \"Mbarga\",\n  \"langue\": \"fr\",\n  \"consentement\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('inscription_collaborateur', pm.response.json().inscriptionId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vérification du code collaborateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/verification"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "⚠️ Avant d'envoyer : copiez le code à 6 chiffres des journaux dans la variable de collection `code_collaborateur`. La réponse contient déjà les jetons (l'utilisateur est connecté).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inscriptionId\": \"{{inscription_collaborateur}}\",\n  \"code\": \"{{code_collaborateur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('code_collaborateur')) { console.warn('Renseignez la variable code_collaborateur avec le code reçu (journaux de l\\'API)'); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('id_collaborateur', j.utilisateurId);",
+                  "pm.collectionVariables.set('jeton_collaborateur', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_collaborateur', j.jetonRenouvellement);",
+                  "pm.test('Connecté dès la vérification', () => pm.expect(j.roles).to.include.members(['bailleur', 'locataire']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renvoyer un code (exemple)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/renvoi-code"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Après vérification, l'inscription n'existe plus : 404/422 est normal ici.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"inscriptionId\": \"{{inscription_bailleur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Réponse reçue\", () => pm.expect(pm.response.code).to.be.oneOf([204, 404, 409, 422]));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Les codes de vérification ne peuvent pas être lus automatiquement : remplissez code_bailleur, code_locataire et code_collaborateur au fur et à mesure (journaux de svc-notifications)."
+    },
+    {
+      "name": "02 Connexion et jetons",
+      "item": [
+        {
+          "name": "Connexion bailleur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/connexion"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Identifiant : e-mail ou téléphone (690… ou +237690…).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"{{email_bailleur}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"appareil\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const roles = (t) => JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).roles;",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Pas de MFA', () => pm.expect(j.mfaRequis).to.be.false);",
+                  "pm.collectionVariables.set('jeton_bailleur', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_bailleur', j.jetonRenouvellement);",
+                  "pm.test('Jeton de 15 minutes', () => pm.expect(j.expireDans).to.eql(900));",
+                  "pm.test('Rôles dans le jeton', () => pm.expect(roles(j.jetonAcces)).to.include.members(['bailleur', 'locataire']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion locataire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/connexion"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Identifiant : e-mail ou téléphone (690… ou +237690…).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"{{email_locataire}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"appareil\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const roles = (t) => JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).roles;",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Pas de MFA', () => pm.expect(j.mfaRequis).to.be.false);",
+                  "pm.collectionVariables.set('jeton_locataire', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_locataire', j.jetonRenouvellement);",
+                  "pm.test('Jeton de 15 minutes', () => pm.expect(j.expireDans).to.eql(900));",
+                  "pm.test('Rôles dans le jeton', () => pm.expect(roles(j.jetonAcces)).to.include.members(['bailleur', 'locataire']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion collaborateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/connexion"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Identifiant : e-mail ou téléphone (690… ou +237690…).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"{{email_collaborateur}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"appareil\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const roles = (t) => JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).roles;",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Pas de MFA', () => pm.expect(j.mfaRequis).to.be.false);",
+                  "pm.collectionVariables.set('jeton_collaborateur', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_collaborateur', j.jetonRenouvellement);",
+                  "pm.test('Jeton de 15 minutes', () => pm.expect(j.expireDans).to.eql(900));",
+                  "pm.test('Rôles dans le jeton', () => pm.expect(roles(j.jetonAcces)).to.include.members(['bailleur', 'locataire']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mauvais mot de passe (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/connexion"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"{{email_collaborateur}}\",\n  \"motDePasse\": \"Faux12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Identifiant inconnu (401, même message)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/connexion"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"inconnu@exemple.cm\",\n  \"motDePasse\": \"Faux12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message identique\", () => pm.expect(pm.response.json().detail).to.eql(\"Identifiant ou mot de passe incorrect\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renouveler les jetons du bailleur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jetonRenouvellement\": \"{{renouvellement_bailleur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('ancien_renouvellement', pm.collectionVariables.get('renouvellement_bailleur'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Nouveau jeton de renouvellement', () => pm.expect(j.jetonRenouvellement).to.not.eql(pm.collectionVariables.get('ancien_renouvellement')));",
+                  "pm.collectionVariables.set('jeton_bailleur', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_bailleur', j.jetonRenouvellement);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réutiliser l'ancien jeton (401, vol détecté)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Un jeton déjà échangé qui revient trahit une copie : toute la session est fermée.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jetonRenouvellement\": \"{{ancien_renouvellement}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "La session entière est fermée (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jetonRenouvellement\": \"{{renouvellement_bailleur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion bailleur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/connexion"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Identifiant : e-mail ou téléphone (690… ou +237690…).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"{{email_bailleur}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"appareil\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const roles = (t) => JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).roles;",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('Pas de MFA', () => pm.expect(j.mfaRequis).to.be.false);",
+                  "pm.collectionVariables.set('jeton_bailleur', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_bailleur', j.jetonRenouvellement);",
+                  "pm.test('Jeton de 15 minutes', () => pm.expect(j.expireDans).to.eql(900));",
+                  "pm.test('Rôles dans le jeton', () => pm.expect(roles(j.jetonAcces)).to.include.members(['bailleur', 'locataire']));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Jeton d'accès de 15 minutes : relancez les connexions si vous obtenez 401."
+    },
+    {
+      "name": "03 Profil",
+      "item": [
+        {
+          "name": "Mon profil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Téléphone normalisé\", () => pm.expect(pm.response.json().telephone).to.eql(\"+237\" + pm.collectionVariables.get(\"tel_bailleur\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier mon profil",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ville\": \"Douala\",\n  \"quartier\": \"Bonapriso\",\n  \"langue\": \"fr\",\n  \"theme\": \"SOMBRE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Thème modifié\", () => pm.expect(pm.response.json().theme).to.eql(\"SOMBRE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Envoyer ma photo (choisir un fichier)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/photo"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Sélectionnez une image JPG ou PNG de moins de 5 Mo dans le champ `fichier`.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "fichier",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire ma photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/photo"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Photo ou absence\", () => pm.expect(pm.response.code).to.be.oneOf([200, 404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accès sans jeton (401 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi"
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Logements",
+      "item": [
+        {
+          "name": "Créer un logement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Studio Bonamoussadi A2\",\n  \"ville\": \"Douala\",\n  \"quartier\": \"Bonamoussadi\",\n  \"type\": \"STUDIO\",\n  \"loyer\": 100000,\n  \"periodicite\": \"MENSUELLE\",\n  \"jourEcheance\": 5,\n  \"estPublic\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const l = pm.response.json();",
+                  "pm.collectionVariables.set('logementId', l.id);",
+                  "pm.collectionVariables.set('jetonPartage', l.jetonPartage);",
+                  "pm.test('Libre et privé par défaut', () => { pm.expect(l.occupation).to.eql('LIBRE'); pm.expect(l.estPublic).to.be.false; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un logement – loyer invalide (400/422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Studio Bonamoussadi A2\",\n  \"ville\": \"Douala\",\n  \"quartier\": \"Bonamoussadi\",\n  \"type\": \"STUDIO\",\n  \"loyer\": -5,\n  \"periodicite\": \"MENSUELLE\",\n  \"jourEcheance\": 5,\n  \"estPublic\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refusé\", () => pm.expect(pm.response.code).to.be.oneOf([400, 422]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un 2e logement (paiements sans locataire)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Chambre Akwa 3\",\n  \"ville\": \"Douala\",\n  \"quartier\": \"Akwa\",\n  \"type\": \"CHAMBRE\",\n  \"loyer\": 50000,\n  \"periodicite\": \"MENSUELLE\",\n  \"jourEcheance\": 5,\n  \"estPublic\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('logement2Id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes logements",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Au moins 2 logements\", () => pm.expect(pm.response.json().length).to.be.at.least(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Détail du logement",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rôle BAILLEUR\", () => pm.expect(pm.response.json().role).to.eql(\"BAILLEUR\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier le logement",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Studio Bonamoussadi A2 (meublé)\",\n  \"estPublic\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Public\", () => pm.expect(pm.response.json().estPublic).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logement d'un autre bailleur (404 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ouvrir le lien de partage",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/partage/{{jetonPartage}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Libre\", () => pm.expect(pm.response.json().libre).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Photos du logement (fichier à choisir)",
+      "item": [
+        {
+          "name": "Ajouter une photo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Sélectionnez une image JPG/PNG. Recommencez pour en ajouter d'autres (8 maximum).",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "fichier",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('photoId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Définir la couverture",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos/{{photoId}}/couverture"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lire la photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos/{{photoId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer la photo",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos/{{photoId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Facultatif : le lanceur de collection ne peut pas choisir de fichier, ces requêtes échoueront s'il n'y en a pas."
+    },
+    {
+      "name": "06 Locations",
+      "item": [
+        {
+          "name": "Associer le locataire inscrit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/locations"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contactLocataire\": \"{{tel_locataire}}\",\n  \"debut\": \"{{debut_location}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const l = pm.response.json();",
+                  "pm.collectionVariables.set('locationId', l.id);",
+                  "pm.test('Locataire reconnu', () => pm.expect(l.locataireId).to.eql(pm.collectionVariables.get('id_locataire')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deuxième locataire sur le même logement (409 attendu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/locations"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nomOccupant\": \"Autre occupant\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Contact inconnu (404 attendu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}/locations"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contactLocataire\": \"690000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historique des locations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/locations"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Une location active\", () => pm.expect(pm.response.json()[0].statut).to.eql(\"ACTIVE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes locations (locataire)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/locations"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Voit sa location\", () => pm.expect(pm.response.json().map(x => x.locationId)).to.include(pm.collectionVariables.get(\"locationId\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Collaborateurs",
+      "item": [
+        {
+          "name": "Inviter un collaborateur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/collaborations"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contact\": \"{{tel_collaborateur}}\",\n  \"prenom\": \"Paul\",\n  \"nom\": \"Mbarga\",\n  \"fonction\": \"CONCIERGE\",\n  \"logements\": [\n    \"{{logementId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const c = pm.response.json();",
+                  "pm.collectionVariables.set('collaborationId', c.id);",
+                  "pm.collectionVariables.set('jeton_invitation', c.jetonInvitation);",
+                  "pm.test('Invitation en attente', () => pm.expect(c.statut).to.eql('INVITE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inviter sur le logement d'un autre (404 attendu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/collaborations"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contact\": \"690000002\",\n  \"logements\": [\n    \"{{logementId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accepter l'invitation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/collaborations/invitations/{{jeton_invitation}}/acceptation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_collaborateur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Active\", () => pm.expect(pm.response.json().statut).to.eql(\"ACTIF\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nouveau jeton collaborateur (rôle collaborateur)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Le rôle est ajouté au compte à l'acceptation ; il apparaît dans le prochain jeton d'accès.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jetonRenouvellement\": \"{{renouvellement_collaborateur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const roles = (t) => JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).roles;",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('jeton_collaborateur', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_collaborateur', j.jetonRenouvellement);",
+                  "pm.test('Rôle collaborateur', () => pm.expect(roles(j.jetonAcces)).to.include('collaborateur'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logements confiés (collaborateur)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_collaborateur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Les copies locales des autres services sont mises à jour par événements (quelques centaines de ms)",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const l = pm.response.json().find(x => x.id === pm.collectionVariables.get('logementId'));",
+                  "pm.test('Logement confié visible', () => pm.expect(l.role).to.eql('COLLABORATEUR'));",
+                  "pm.test('Logement non confié invisible', () => pm.expect(pm.response.json().map(x => x.id)).to.not.include(pm.collectionVariables.get('logement2Id')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logement non confié (404 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_collaborateur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suppression par le collaborateur (403 attendu)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_collaborateur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes collaborateurs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/collaborations"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Jeton masqué après acceptation\", () => pm.expect(pm.response.json()[0].jetonInvitation).to.be.null);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Facturation",
+      "item": [
+        {
+          "name": "Délais de facturation (par défaut)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/parametres-facturation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Émission J-7\", () => pm.expect(pm.response.json().joursEmissionAvant).to.eql(7));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier les délais",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/parametres-facturation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"joursEmissionAvant\": 7,\n  \"joursRappelAvant\": 3,\n  \"rappelJourMeme\": true,\n  \"joursPremiereRelance\": 3,\n  \"intervalleRelance\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier les délais en collaborateur (403 attendu)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/parametres-facturation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_collaborateur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"joursEmissionAvant\": 10,\n  \"joursRappelAvant\": 3,\n  \"rappelJourMeme\": true,\n  \"joursPremiereRelance\": 3,\n  \"intervalleRelance\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Émettre les factures dues",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures/emission"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_collaborateur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Un collaborateur peut émettre. La location commence le 1er du mois : la facture du mois en cours est due."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Les copies locales des autres services sont mises à jour par événements (quelques centaines de ms)",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const f = pm.response.json();",
+                  "// La plus ancienne d'abord pour la suite",
+                  "f.sort((a, b) => a.periodeDebut.localeCompare(b.periodeDebut));",
+                  "pm.collectionVariables.set('factureId', f[0].id);",
+                  "pm.collectionVariables.set('nb_factures_emises', f.length);",
+                  "pm.collectionVariables.set('total_du', f.reduce((s, x) => s + x.montantDu, 0));",
+                  "pm.test('Échéance renseignée', () => pm.expect(f[0].dateEcheance).to.match(/^\\d{4}-\\d{2}-05$/));",
+                  "pm.test('Statut émis ou en retard', () => pm.expect(f[0].statut).to.be.oneOf(['EMISE', 'EN_RETARD']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réémettre (rien à émettre, 422)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures/emission"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paiement partiel (moitié du loyer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montant\": 50000,\n  \"moyen\": \"MOBILE_MONEY\",\n  \"note\": \"Orange Money\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const p = pm.response.json();",
+                  "pm.collectionVariables.set('paiementPartielId', p.id);",
+                  "pm.test('Imputé sur la plus ancienne facture', () => pm.expect(p.affectations[0].factureId).to.eql(pm.collectionVariables.get('factureId')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Facture partiellement payée",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const f = pm.response.json();",
+                  "pm.test('Reste 50 000', () => pm.expect(f.resteAPayer).to.eql(50000));",
+                  "pm.test('Partiellement payée ou en retard', () => pm.expect(f.statut).to.be.oneOf(['PARTIELLEMENT_PAYEE', 'EN_RETARD']));",
+                  "pm.test('Pas encore de quittance', () => pm.expect(f.quittanceDisponible).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quittance avant solde (422 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/quittance"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paiement du solde + 2 mois d'avance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montant\": {{montant_avance}},\n  \"moyen\": \"ESPECES\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const solde = Number(pm.collectionVariables.get('total_du')) - 50000;",
+                  "pm.collectionVariables.set('montant_avance', solde + 2 * Number(pm.collectionVariables.get('loyer')));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const p = pm.response.json();",
+                  "pm.collectionVariables.set('paiementId', p.id);",
+                  "const attendu = Number(pm.collectionVariables.get('nb_factures_emises')) + 2;",
+                  "pm.test('Solde + 2 factures d\\'avance', () => pm.expect(p.affectations.length).to.eql(attendu));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Factures du logement",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const f = pm.response.json();",
+                  "pm.test('Deux factures anticipées payées', () => pm.expect(f.filter(x => x.anticipee && x.statut === 'PAYEE').length).to.eql(2));",
+                  "pm.test('Tout est soldé', () => pm.expect(f.every(x => x.statut === 'PAYEE')).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paiements du logement",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"2 paiements\", () => pm.expect(pm.response.json().length).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paiement sans locataire – nom manquant (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}/paiements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montant\": 50000,\n  \"moyen\": \"ESPECES\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paiement sans locataire avec nom du payeur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}/paiements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montant\": 50000,\n  \"moyen\": \"ESPECES\",\n  \"nomPayeur\": \"Jean Kamga\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "",
+                  "const p = pm.response.json();",
+                  "pm.collectionVariables.set('paiementSansLocataireId', p.id);",
+                  "pm.test('Une facture d\\'avance créée', () => pm.expect(p.affectations.length).to.eql(1));",
+                  "pm.test('Payeur enregistré', () => pm.expect(p.nomPayeur).to.eql('Jean Kamga'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Montant négatif (400/422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montant\": -1000,\n  \"moyen\": \"ESPECES\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refusé\", () => pm.expect(pm.response.code).to.be.oneOf([400, 422]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 Documents PDF",
+      "item": [
+        {
+          "name": "Facture PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/pdf"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"PDF\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quittance PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/quittance"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"PDF\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reçu PDF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/recu"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"PDF\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reçu PDF (vu par le locataire)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/recu"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"PDF\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reçu d'un autre logement (404 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementSansLocataireId}}/recu"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Dans Postman, l'onglet « Preview » affiche le PDF ; « Save response » l'enregistre."
+    },
+    {
+      "name": "10 Espace locataire",
+      "item": [
+        {
+          "name": "Mes factures",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/factures"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const f = pm.response.json();",
+                  "pm.test('Voit ses factures', () => pm.expect(f.length).to.be.at.least(3));",
+                  "pm.test('Uniquement son logement', () => pm.expect(f.every(x => x.logementId === pm.collectionVariables.get('logementId'))).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes paiements",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/paiements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ne voit pas le paiement sans locataire\", () => pm.expect(pm.response.json().map(p => p.id)).to.not.include(pm.collectionVariables.get(\"paiementSansLocataireId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Factures du logement côté gestion (404 attendu)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enregistrer un paiement en locataire (404 attendu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montant\": 1000,\n  \"moyen\": \"ESPECES\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 Annulations",
+      "item": [
+        {
+          "name": "Annuler une facture payée (409 attendu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/annulation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"Erreur de saisie\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Annuler sans motif (400/422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/annulation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Refusé\", () => pm.expect(pm.response.code).to.be.oneOf([400, 422]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Annuler le paiement d'avance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/annulation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"Billets refusés par la banque\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Annulé\", () => pm.expect(pm.response.json().statut).to.eql(\"ANNULE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Facture revenue à un reste dû",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Reste 50 000 à nouveau\", () => pm.expect(pm.response.json().resteAPayer).to.eql(50000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Annuler deux fois (409 attendu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/annulation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"Doublon\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 Notifications",
+      "item": [
+        {
+          "name": "Centre de notifications (locataire)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/notifications"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Les notifications sont créées juste après chaque opération (traitement asynchrone) : relancez si la liste est vide."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Les copies locales des autres services sont mises à jour par événements (quelques centaines de ms)",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const n = pm.response.json();",
+                  "pm.test('Notifications reçues', () => pm.expect(n.length).to.be.above(0));",
+                  "if (n.length) pm.collectionVariables.set('notificationId', n[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nombre de non lues",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/notifications/non-lues"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Marquer comme lue",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/notifications/{{notificationId}}/lue"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enregistrer un appareil (push)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/appareils"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jeton\": \"jeton-fcm-de-test-{{tel_locataire}}\",\n  \"plateforme\": \"ANDROID\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retirer l'appareil",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/appareils/jeton-fcm-de-test-{{tel_locataire}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notifications du bailleur (impayés, paiements)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/notifications"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13 Fin de location et retrait",
+      "item": [
+        {
+          "name": "Le locataire signale son départ",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/locations/{{locationId}}/fin"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Terminée\", () => pm.expect(pm.response.json().statut).to.eql(\"TERMINEE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logement de nouveau libre",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const l = pm.response.json();",
+                  "pm.test('Libre', () => pm.expect(l.occupation).to.eql('LIBRE'));",
+                  "pm.test('Plus de location active', () => pm.expect(l.locationActive).to.be.null);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "L'ancien locataire garde son historique",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/factures"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Toujours visible\", () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer un logement avec paiements (409 attendu)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Désactiver le logement",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/desactivation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Inactif\", () => pm.expect(pm.response.json().actif).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réactiver le logement",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/reactivation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Actif\", () => pm.expect(pm.response.json().actif).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retirer le collaborateur",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/collaborations/{{collaborationId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Le collaborateur n'a plus accès (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_collaborateur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Les copies locales des autres services sont mises à jour par événements (quelques centaines de ms)",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un logement jetable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"À supprimer\",\n  \"ville\": \"Douala\",\n  \"quartier\": \"Bonamoussadi\",\n  \"type\": \"STUDIO\",\n  \"loyer\": 100000,\n  \"periodicite\": \"MENSUELLE\",\n  \"jourEcheance\": 5,\n  \"estPublic\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('logement3Id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer un logement sans paiement",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logement3Id}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logement supprimé (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/logements/{{logement3Id}}"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_bailleur}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "14 Double authentification (MFA)",
+      "item": [
+        {
+          "name": "Demander l'activation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/mfa/activation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Dans l'application mobile, uriOtpauth est affichée en QR code à scanner avec Google Authenticator, Aegis…"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('secret_mfa', j.secret);",
+                  "pm.test('Adresse otpauth', () => pm.expect(j.uriOtpauth).to.match(/^otpauth:\\/\\/totp\\/GILO:/));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmer avec un premier code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/mfa/confirmation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{code_mfa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Code TOTP (RFC 6238) calculé dans Postman avec CryptoJS",
+                  "const b32 = (s) => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';",
+                  "  for (const c of s.replace(/=+$/, '').toUpperCase()) bits += a.indexOf(c).toString(2).padStart(5, '0');",
+                  "  let hex = ''; for (let i = 0; i + 8 <= bits.length; i += 8) hex += parseInt(bits.substr(i, 8), 2).toString(16).padStart(2, '0');",
+                  "  return hex; };",
+                  "const totp = (secret) => { const cle = CryptoJS.enc.Hex.parse(b32(secret));",
+                  "  const compteur = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
+                  "  const h = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(compteur), cle).toString();",
+                  "  const o = parseInt(h.substr(h.length - 1), 16);",
+                  "  return ((parseInt(h.substr(o * 2, 8), 16) & 0x7fffffff) % 1000000).toString().padStart(6, '0'); };",
+                  "pm.collectionVariables.set('code_mfa', totp(pm.collectionVariables.get('secret_mfa')));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const c = pm.response.json().codesSecours;",
+                  "pm.test('10 codes de secours', () => pm.expect(c.length).to.eql(10));",
+                  "pm.collectionVariables.set('code_secours', c[0]);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion : second facteur demandé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/connexion"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"{{email_locataire}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"appareil\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.test('MFA requis, pas de jeton', () => { pm.expect(j.mfaRequis).to.be.true; pm.expect(j.jetonAcces).to.be.null; });",
+                  "pm.collectionVariables.set('defi_mfa', j.defiMfa);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mauvais code (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/mfa/verification"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"defiMfa\": \"{{defi_mfa}}\",\n  \"code\": \"000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Saisir le code de l'application",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/mfa/verification"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"defiMfa\": \"{{defi_mfa}}\",\n  \"code\": \"{{code_mfa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Code TOTP (RFC 6238) calculé dans Postman avec CryptoJS",
+                  "const b32 = (s) => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';",
+                  "  for (const c of s.replace(/=+$/, '').toUpperCase()) bits += a.indexOf(c).toString(2).padStart(5, '0');",
+                  "  let hex = ''; for (let i = 0; i + 8 <= bits.length; i += 8) hex += parseInt(bits.substr(i, 8), 2).toString(16).padStart(2, '0');",
+                  "  return hex; };",
+                  "const totp = (secret) => { const cle = CryptoJS.enc.Hex.parse(b32(secret));",
+                  "  const compteur = Math.floor(Date.now() / 30000).toString(16).padStart(16, '0');",
+                  "  const h = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(compteur), cle).toString();",
+                  "  const o = parseInt(h.substr(h.length - 1), 16);",
+                  "  return ((parseInt(h.substr(o * 2, 8), 16) & 0x7fffffff) % 1000000).toString().padStart(6, '0'); };",
+                  "pm.collectionVariables.set('code_mfa', totp(pm.collectionVariables.get('secret_mfa')));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('jeton_locataire', j.jetonAcces);",
+                  "pm.collectionVariables.set('renouvellement_locataire', j.jetonRenouvellement);",
+                  "const amr = JSON.parse(atob(j.jetonAcces.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).amr;",
+                  "pm.test('Jeton marqué otp', () => pm.expect(amr).to.include('otp'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Désactiver avec un code de secours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/mfa/desactivation"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_locataire}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{code_secours}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "15 Mot de passe",
+      "item": [
+        {
+          "name": "Changer son mot de passe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/moi/mot-de-passe"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jeton_collaborateur}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Toutes les sessions du compte sont fermées.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actuel\": \"{{mot_de_passe}}\",\n  \"nouveau\": \"Nouveau2026!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ancienne session fermée (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jetonRenouvellement\": \"{{renouvellement_collaborateur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion avec le nouveau mot de passe",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/connexion"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"{{email_collaborateur}}\",\n  \"motDePasse\": \"Nouveau2026!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mot de passe oublié (réponse identique, compte connu ou non)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/mot-de-passe/oubli"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Un code part par SMS ; copiez-le dans la variable code_mdp pour la requête suivante.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifiant\": \"{{tel_bailleur}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 202\", () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set('demande_mdp', pm.response.json().demandeId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réinitialiser avec le code reçu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/mot-de-passe/reinitialisation"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "⚠️ Renseignez code_mdp (journaux de svc-notifications).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"demandeId\": \"{{demande_mdp}}\",\n  \"code\": \"{{code_mdp}}\",\n  \"nouveauMotDePasse\": \"Reinit2026!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Déconnexion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/deconnexion"
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jetonRenouvellement\": \"{{renouvellement_locataire}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost",
+      "type": "string"
+    },
+    {
+      "key": "renouvellement_bailleur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "renouvellement_locataire",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "renouvellement_collaborateur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ancien_renouvellement",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secret_mfa",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "code_mfa",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "code_secours",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "defi_mfa",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demande_mdp",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "code_mdp",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tel_bailleur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tel_locataire",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tel_collaborateur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "email_bailleur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "email_locataire",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "email_collaborateur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mot_de_passe",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "code_bailleur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "code_locataire",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "code_collaborateur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "inscription_bailleur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "inscription_locataire",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "inscription_collaborateur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_bailleur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_locataire",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "id_collaborateur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jeton_bailleur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jeton_locataire",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jeton_collaborateur",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "logementId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "logement2Id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "logement3Id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jetonPartage",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "photoId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "locationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "collaborationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jeton_invitation",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "factureId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nb_factures_emises",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "total_du",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "loyer",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "montant_avance",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paiementPartielId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paiementId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paiementSansLocataireId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notificationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "debut_location",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+# Service Utilisateurs et authentification
+server:
+  port: ${PORT:8081}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: svc-utilisateurs
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/gilo_utilisateurs}
+    username: ${DB_USER:gilo_utilisateurs}
+    password: ${DB_PASSWORD:gilo}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/commun,classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:gilo}
+    password: ${RABBITMQ_PASSWORD:gilo}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2s
+          multiplier: 3
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    level: "%5p [%X{correlation:-}]"
+
+gilo:
+  fuseau: Africa/Douala
+  stockage:
+    racine: ${STOCKAGE_RACINE:./donnees/fichiers}
+  securite:
+    routes-publiques: /api/v1/auth/**,/.well-known/jwks.json
+  evenements:
+    service: utilisateurs
+    file: gilo.utilisateurs
+    abonnements: logements.LogementCree,logements.LogementModifie,logements.LogementSupprime
+  auth:
+    emetteur: ${GILO_AUTH_EMETTEUR:https://api.gilo.cm}
+    # JWK EC P-256 avec partie privée ; vide = clé temporaire (développement)
+    cle-signature: ${GILO_AUTH_CLE_SIGNATURE:}
+    secret-codes: ${GILO_AUTH_SECRET_CODES:changez-ce-secret-de-developpement}
+    cle-chiffrement-mfa: ${GILO_AUTH_CLE_MFA:}
+    duree-jeton-acces: 15m
+    duree-session: 30d
+    duree-code: 15m
+    codes-par-heure: 5

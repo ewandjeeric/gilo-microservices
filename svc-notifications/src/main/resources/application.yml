@@ -1,0 +1,87 @@
+# Service Notifications
+server:
+  port: ${PORT:8084}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: svc-notifications
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/gilo_notifications}
+    username: ${DB_USER:gilo_notifications}
+    password: ${DB_PASSWORD:gilo}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/commun,classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:gilo}
+    password: ${RABBITMQ_PASSWORD:gilo}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2s
+          multiplier: 3
+  # Envoi des e-mails : actif seulement si spring.mail.host est défini (variable SPRING_MAIL_HOST).
+  # Sans hôte, les e-mails sont simulés dans les journaux. Exemple de production (variables d'environnement) :
+  #   SPRING_MAIL_HOST=smtp.fournisseur.com  SPRING_MAIL_PORT=587
+  #   SPRING_MAIL_USERNAME=...  SPRING_MAIL_PASSWORD=...
+  #   SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true  SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true
+  mail:
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Clés publiques du service Utilisateurs et authentification
+          jwk-set-uri: ${GILO_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+          issuer-uri: ${GILO_AUTH_EMETTEUR:https://api.gilo.cm}
+          jws-algorithms: ES256
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    level: "%5p [%X{correlation:-}]"
+
+gilo:
+  fuseau: Africa/Douala
+  securite:
+    routes-publiques: 
+  evenements:
+    service: notifications
+    file: gilo.notifications
+    abonnements: utilisateurs.*,logements.*,facturation.*
+  notifications:
+    email:
+      expediteur: ${GILO_EMAIL_EXPEDITEUR:GILO <no-reply@gilo.cm>}
+    # Écrit le contenu des messages simulés (codes compris) dans les journaux : développement uniquement
+    journaliser-contenu: false
+    tentatives-max: 3
+    cron-relance: "0 */10 * * * *"

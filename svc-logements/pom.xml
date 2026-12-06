@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.gilo</groupId>
+        <artifactId>gilo-parent</artifactId>
+        <version>2.0.0</version>
+    </parent>
+    <artifactId>svc-logements</artifactId>
+    <name>GILO – service logements</name>
+
+    <dependencies>
+    </dependencies>
+
+    <build>
+        <finalName>svc-logements</finalName>
+        <plugins>
+            <!-- Sources et scripts SQL de la bibliothèque commune, lus dans le répertoire local -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>sources-gilo-commun</id>
+                        <phase>generate-sources</phase>
+                        <goals><goal>add-source</goal></goals>
+                        <configuration>
+                            <sources><source>${project.basedir}/../gilo-commun/src/main/java</source></sources>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>ressources-gilo-commun</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>add-resource</goal></goals>
+                        <configuration>
+                            <resources>
+                                <resource><directory>${project.basedir}/../gilo-commun/src/main/resources</directory></resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
+        </plugins>
+    </build>
+</project>

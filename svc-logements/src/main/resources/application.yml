@@ -1,0 +1,71 @@
+# Service Logements
+server:
+  port: ${PORT:8082}
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: svc-logements
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/gilo_logements}
+    username: ${DB_USER:gilo_logements}
+    password: ${DB_PASSWORD:gilo}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 0
+    locations: classpath:db/commun,classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:gilo}
+    password: ${RABBITMQ_PASSWORD:gilo}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2s
+          multiplier: 3
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Clés publiques du service Utilisateurs et authentification
+          jwk-set-uri: ${GILO_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+          issuer-uri: ${GILO_AUTH_EMETTEUR:https://api.gilo.cm}
+          jws-algorithms: ES256
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  pattern:
+    level: "%5p [%X{correlation:-}]"
+
+gilo:
+  fuseau: Africa/Douala
+  securite:
+    routes-publiques: /api/v1/logements/partage/**
+  evenements:
+    service: logements
+    file: gilo.logements
+    abonnements: utilisateurs.UtilisateurInscrit,utilisateurs.ContactModifie,utilisateurs.CollaborationActivee,utilisateurs.CollaborationRetiree,facturation.FactureEmise,facturation.PaiementEnregistre
+  stockage:
+    racine: ${STOCKAGE_RACINE:./donnees/fichiers}

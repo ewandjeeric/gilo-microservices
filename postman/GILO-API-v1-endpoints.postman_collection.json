@@ -1,0 +1,1575 @@
+{
+  "info": {
+    "_postman_id": "e9733480-130c-4964-b8a3-e77c9d59fbea",
+    "name": "GILO API v1 – référence des endpoints",
+    "description": "Tous les endpoints de la phase 1, rangés par micro-service, avec un exemple de requête et les réponses possibles.\n\n**Authentification** : la collection utilise le jeton `{{jeton_acces}}` (Bearer). Il est rempli automatiquement par « Vérification du code », « Connexion », « Second facteur » et « Renouveler les jetons » ; les routes publiques n'envoient pas de jeton.\n\n**Adresses** : par défaut tout passe par la passerelle (`base_url`, http://localhost:8080 ; http://localhost avec Nginx). Pour appeler un service directement, donner à `url_utilisateurs`, `url_logements`, `url_facturation` ou `url_notifications` l'adresse du service (ex. http://localhost:8881).\n\n**Identifiants** : les réponses remplissent les variables (logement_id, facture_id, paiement_id…) utilisées par les requêtes suivantes. `code` reçoit à la main le code SMS (journaux de svc-notifications en développement).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jeton_acces}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "svc-utilisateurs",
+      "item": [
+        {
+          "name": "Authentification (public)",
+          "item": [
+            {
+              "name": "Inscription",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/inscription"
+                },
+                "description": "Crée le compte en attente et envoie un code à 6 chiffres. canal : EMAIL ou SMS (facultatif ; par défaut SMS si un téléphone est donné, sinon e-mail). En développement, les e-mails arrivent dans Mailpit : http://localhost:8025.\n\nRéponses : 201 `{inscriptionId}` · 400 champ invalide · 409 contact déjà utilisé · 422 mot de passe non conforme · 429 trop de codes.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"telephone\": \"690112233\",\n  \"email\": \"eric@exemple.cm\",\n  \"motDePasse\": \"Gilo2026!\",\n  \"prenom\": \"Eric\",\n  \"nom\": \"Ewandje\",\n  \"langue\": \"fr\",\n  \"consentement\": true,\n  \"canal\": \"EMAIL\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.inscriptionId !== undefined && j.inscriptionId !== null) pm.collectionVariables.set('inscription_id', j.inscriptionId);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Vérification du code",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/verification"
+                },
+                "description": "Active le compte (rôles bailleur et locataire) et ouvre une session : renvoie directement les jetons.\n\nRéponses : 200 jetons · 401 code incorrect ou expiré (5 essais) · 409 compte déjà activé.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"inscriptionId\": \"{{inscription_id}}\",\n  \"code\": \"{{code}}\",\n  \"appareil\": \"Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.jetonAcces !== undefined && j.jetonAcces !== null) pm.collectionVariables.set('jeton_acces', j.jetonAcces);",
+                      "  if (j.jetonRenouvellement !== undefined && j.jetonRenouvellement !== null) pm.collectionVariables.set('jeton_renouvellement', j.jetonRenouvellement);",
+                      "  if (j.utilisateurId !== undefined && j.utilisateurId !== null) pm.collectionVariables.set('utilisateur_id', j.utilisateurId);",
+                      "  if (j.defiMfa !== undefined && j.defiMfa !== null) pm.collectionVariables.set('defi_mfa', j.defiMfa);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Renvoyer le code",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/renvoi-code"
+                },
+                "description": "Nouveau code pour une inscription non vérifiée, éventuellement par un autre canal (EMAIL ou SMS). Réponses : 200 `{inscriptionId}` (nouvel identifiant) · 404 · 422 contact manquant pour ce canal · 429.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"inscriptionId\": \"{{inscription_id}}\",\n  \"canal\": \"EMAIL\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.inscriptionId !== undefined && j.inscriptionId !== null) pm.collectionVariables.set('inscription_id', j.inscriptionId);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Connexion",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/connexion"
+                },
+                "description": "Identifiant : téléphone (690… ou +237690…) ou e-mail.\n\nRéponses : 200 jetons, ou `mfaRequis: true` avec `defiMfa` si la double authentification est active · 401 identifiant ou mot de passe incorrect · 403 compte non vérifié ou suspendu · 429 compte bloqué 15 min après 5 échecs.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifiant\": \"690112233\",\n  \"motDePasse\": \"Gilo2026!\",\n  \"appareil\": \"Postman\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.jetonAcces !== undefined && j.jetonAcces !== null) pm.collectionVariables.set('jeton_acces', j.jetonAcces);",
+                      "  if (j.jetonRenouvellement !== undefined && j.jetonRenouvellement !== null) pm.collectionVariables.set('jeton_renouvellement', j.jetonRenouvellement);",
+                      "  if (j.utilisateurId !== undefined && j.utilisateurId !== null) pm.collectionVariables.set('utilisateur_id', j.utilisateurId);",
+                      "  if (j.defiMfa !== undefined && j.defiMfa !== null) pm.collectionVariables.set('defi_mfa', j.defiMfa);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Second facteur (MFA)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/mfa/verification"
+                },
+                "description": "Après une connexion qui a renvoyé `mfaRequis`. Code de l'application d'authentification ou code de secours.\n\nRéponses : 200 jetons (claim amr : pwd, otp) · 401 code incorrect ou défi expiré (5 min).",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"defiMfa\": \"{{defi_mfa}}\",\n  \"code\": \"123456\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.jetonAcces !== undefined && j.jetonAcces !== null) pm.collectionVariables.set('jeton_acces', j.jetonAcces);",
+                      "  if (j.jetonRenouvellement !== undefined && j.jetonRenouvellement !== null) pm.collectionVariables.set('jeton_renouvellement', j.jetonRenouvellement);",
+                      "  if (j.utilisateurId !== undefined && j.utilisateurId !== null) pm.collectionVariables.set('utilisateur_id', j.utilisateurId);",
+                      "  if (j.defiMfa !== undefined && j.defiMfa !== null) pm.collectionVariables.set('defi_mfa', j.defiMfa);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Renouveler les jetons",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/jetons/renouvellement"
+                },
+                "description": "Échange le jeton de renouvellement contre un nouveau couple de jetons ; l'ancien ne sert plus. Réutiliser un jeton déjà échangé ferme toute la session.\n\nRéponses : 200 jetons · 401 session expirée ou révoquée.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jetonRenouvellement\": \"{{jeton_renouvellement}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.jetonAcces !== undefined && j.jetonAcces !== null) pm.collectionVariables.set('jeton_acces', j.jetonAcces);",
+                      "  if (j.jetonRenouvellement !== undefined && j.jetonRenouvellement !== null) pm.collectionVariables.set('jeton_renouvellement', j.jetonRenouvellement);",
+                      "  if (j.utilisateurId !== undefined && j.utilisateurId !== null) pm.collectionVariables.set('utilisateur_id', j.utilisateurId);",
+                      "  if (j.defiMfa !== undefined && j.defiMfa !== null) pm.collectionVariables.set('defi_mfa', j.defiMfa);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Déconnexion",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/deconnexion"
+                },
+                "description": "Ferme la session de l'appareil. Réponse : 204 (même si le jeton est inconnu).",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jetonRenouvellement\": \"{{jeton_renouvellement}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Mot de passe oublié",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/mot-de-passe/oubli"
+                },
+                "description": "Envoie un code au contact. Réponse identique que le compte existe ou non : 202 `{demandeId}`.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifiant\": \"690112233\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.demandeId !== undefined && j.demandeId !== null) pm.collectionVariables.set('demande_id', j.demandeId);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Réinitialiser le mot de passe",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/mot-de-passe/reinitialisation"
+                },
+                "description": "Toutes les sessions sont fermées. Réponses : 204 · 401 code incorrect · 422 mot de passe non conforme.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"demandeId\": \"{{demande_id}}\",\n  \"code\": \"{{code}}\",\n  \"nouveauMotDePasse\": \"Nouveau2026!\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Clés publiques (JWKS)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/.well-known/jwks.json"
+                },
+                "description": "Clé publique de vérification des jetons (ES256), lue par la passerelle et les services. Réponse : 200.",
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mon compte",
+          "item": [
+            {
+              "name": "Mon profil",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi"
+                },
+                "description": "Réponse : 200 profil (rôles, MFA actif, présence d'une photo)."
+              }
+            },
+            {
+              "name": "Modifier mon profil",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi"
+                },
+                "description": "Champs facultatifs. theme : CLAIR ou SOMBRE ; langue : fr ou en. Réponse : 200 profil.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"prenom\": \"Eric\",\n  \"nom\": \"Ewandje\",\n  \"ville\": \"Douala\",\n  \"quartier\": \"Bonapriso\",\n  \"langue\": \"fr\",\n  \"theme\": \"SOMBRE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Envoyer ma photo",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi/photo"
+                },
+                "description": "Champ `fichier` : JPG ou PNG, 5 Mo maximum. Réponses : 200 profil · 422 format refusé.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "fichier",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Lire ma photo",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi/photo"
+                },
+                "description": "Réponses : 200 image · 404 aucune photo."
+              }
+            },
+            {
+              "name": "Changer de contact (demande)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi/contact"
+                },
+                "description": "Nouveau téléphone ou e-mail ; un code y est envoyé. Réponses : 202 `{demandeId}` · 409 contact déjà utilisé.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contact\": \"+237677889900\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.demandeId !== undefined && j.demandeId !== null) pm.collectionVariables.set('demande_id', j.demandeId);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Changer de contact (confirmation)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi/contact/verification"
+                },
+                "description": "Réponses : 200 profil · 401 code incorrect.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"demandeId\": \"{{demande_id}}\",\n  \"code\": \"{{code}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Changer mon mot de passe",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi/mot-de-passe"
+                },
+                "description": "Ferme toutes les sessions : se reconnecter ensuite. Réponses : 204 · 401 mot de passe actuel incorrect · 422.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"actuel\": \"Gilo2026!\",\n  \"nouveau\": \"Nouveau2026!\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Double authentification",
+          "item": [
+            {
+              "name": "Activer (étape 1)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi/mfa/activation"
+                },
+                "description": "Renvoie le secret et l'adresse otpauth:// à afficher en QR code. Réponse : 200 `{secret, uriOtpauth}`."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.secret !== undefined && j.secret !== null) pm.collectionVariables.set('secret_mfa', j.secret);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Confirmer (étape 2)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi/mfa/confirmation"
+                },
+                "description": "Premier code de l'application. Réponse : 200 `{codesSecours: [10 codes]}`, affichés une seule fois.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"123456\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Désactiver",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/moi/mfa/desactivation"
+                },
+                "description": "Code de l'application ou code de secours. Réponses : 204 · 401 · 422 (obligatoire pour un administrateur).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"123456\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Collaborateurs",
+          "item": [
+            {
+              "name": "Mes collaborateurs",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/collaborations"
+                },
+                "description": "Bailleur. Réponse : 200 liste."
+              }
+            },
+            {
+              "name": "Inviter un collaborateur",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/collaborations"
+                },
+                "description": "Bailleur, uniquement sur ses propres logements actifs. fonction : CONCIERGE, GESTIONNAIRE_DELEGUE ou AUTRE. Invitation valable 7 jours ; `jetonInvitation` est visible tant qu'elle n'est pas acceptée.\n\nRéponses : 201 · 404 logement inconnu ou d'un autre bailleur.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contact\": \"699887766\",\n  \"prenom\": \"Paul\",\n  \"nom\": \"Mbarga\",\n  \"fonction\": \"CONCIERGE\",\n  \"logements\": [\n    \"{{logement_id}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.id !== undefined && j.id !== null) pm.collectionVariables.set('collaboration_id', j.id);",
+                      "  if (j.jetonInvitation !== undefined && j.jetonInvitation !== null) pm.collectionVariables.set('jeton_invitation', j.jetonInvitation);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Accepter une invitation",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/collaborations/invitations/{{jeton_invitation}}/acceptation"
+                },
+                "description": "Appelé par la personne invitée, connectée. Le rôle collaborateur apparaît au prochain renouvellement des jetons. Réponses : 200 · 404 · 409 invitation expirée ou déjà utilisée."
+              }
+            },
+            {
+              "name": "Modifier les logements confiés",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/collaborations/{{collaboration_id}}/logements"
+                },
+                "description": "Bailleur. Liste complète des logements confiés. Réponse : 200.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"logements\": [\n    \"{{logement_id}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Retirer un collaborateur",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/collaborations/{{collaboration_id}}"
+                },
+                "description": "Bailleur. L'accès est retiré à tous les logements confiés. Réponse : 204."
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Comptes, connexion, jetons, MFA, profil et collaborateurs."
+    },
+    {
+      "name": "svc-logements",
+      "item": [
+        {
+          "name": "Logements",
+          "item": [
+            {
+              "name": "Mes logements",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements"
+                },
+                "description": "Logements du bailleur et logements confiés au collaborateur (champ role). Réponse : 200."
+              }
+            },
+            {
+              "name": "Créer un logement",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements"
+                },
+                "description": "type : STUDIO, APPARTEMENT, MAISON, CHAMBRE · periodicite : MENSUELLE, TRIMESTRIELLE, SEMESTRIELLE, ANNUELLE · jourEcheance : 1 à 31. Privé par défaut. Réponses : 201 · 400 · 422.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nom\": \"Studio Bonamoussadi A2\",\n  \"ville\": \"Douala\",\n  \"quartier\": \"Bonamoussadi\",\n  \"type\": \"STUDIO\",\n  \"loyer\": 100000,\n  \"periodicite\": \"MENSUELLE\",\n  \"jourEcheance\": 5,\n  \"estPublic\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.id !== undefined && j.id !== null) pm.collectionVariables.set('logement_id', j.id);",
+                      "  if (j.jetonPartage !== undefined && j.jetonPartage !== null) pm.collectionVariables.set('jeton_partage', j.jetonPartage);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Détail d'un logement",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}"
+                },
+                "description": "Bailleur ou collaborateur. Réponses : 200 · 404 (aussi si le logement n'est pas le vôtre)."
+              }
+            },
+            {
+              "name": "Modifier un logement",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}"
+                },
+                "description": "Champs facultatifs ; estPublic réservé au bailleur. Réponse : 200.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nom\": \"Studio Bonamoussadi A2 (meublé)\",\n  \"loyer\": 110000,\n  \"estPublic\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Supprimer un logement",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}"
+                },
+                "description": "Bailleur. Réponses : 204 · 409 s'il a déjà des factures ou des paiements (le désactiver) ou une location en cours."
+              }
+            },
+            {
+              "name": "Désactiver un logement",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/desactivation"
+                },
+                "description": "Bailleur. Réponse : 200."
+              }
+            },
+            {
+              "name": "Réactiver un logement",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/reactivation"
+                },
+                "description": "Bailleur. Réponse : 200."
+              }
+            },
+            {
+              "name": "Ouvrir un lien de partage",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/partage/{{jeton_partage}}"
+                },
+                "description": "Public. Vue réduite du logement (sans données du bailleur). Réponses : 200 · 404.",
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Photos",
+          "item": [
+            {
+              "name": "Ajouter une photo",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/photos"
+                },
+                "description": "Champ `fichier` : JPG ou PNG, 5 Mo, 8 photos maximum. Réponses : 201 · 422.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "fichier",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.id !== undefined && j.id !== null) pm.collectionVariables.set('photo_id', j.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Lire une photo",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/photos/{{photo_id}}"
+                },
+                "description": "Réponses : 200 image · 404."
+              }
+            },
+            {
+              "name": "Définir la couverture",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/photos/{{photo_id}}/couverture"
+                },
+                "description": "Réponse : 204."
+              }
+            },
+            {
+              "name": "Supprimer une photo",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/photos/{{photo_id}}"
+                },
+                "description": "Réponse : 204."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Locations",
+          "item": [
+            {
+              "name": "Associer un locataire inscrit",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/locations"
+                },
+                "description": "contactLocataire : téléphone ou e-mail d'un utilisateur GILO. Réponses : 201 · 404 contact inconnu · 409 locataire déjà actif.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contactLocataire\": \"699001122\",\n  \"debut\": \"2026-12-01\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.id !== undefined && j.id !== null) pm.collectionVariables.set('location_id', j.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Associer un occupant non inscrit",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/locations"
+                },
+                "description": "Sans compte GILO : le bailleur encaisse pour lui. Réponse : 201.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"nomOccupant\": \"Jean Kamga\",\n  \"telephoneOccupant\": \"677001122\",\n  \"debut\": \"2026-12-01\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.id !== undefined && j.id !== null) pm.collectionVariables.set('location_id', j.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Historique des locations",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/locations"
+                },
+                "description": "Bailleur ou collaborateur. Réponse : 200."
+              }
+            },
+            {
+              "name": "Terminer une location",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/locations/{{location_id}}/fin"
+                },
+                "description": "Par le locataire ou un gestionnaire. date facultative (aujourd'hui par défaut). Les factures futures non payées sont annulées. Réponse : 200.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"date\": \"2026-12-31\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Mes locations (locataire)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_logements}}/api/v1/moi/locations"
+                },
+                "description": "Réponse : 200."
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Logements, photos, partage et locations."
+    },
+    {
+      "name": "svc-facturation",
+      "item": [
+        {
+          "name": "Factures",
+          "item": [
+            {
+              "name": "Factures d'un logement",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/factures"
+                },
+                "description": "Bailleur ou collaborateur. Statuts : EMISE, PARTIELLEMENT_PAYEE, EN_RETARD, PAYEE, ANNULEE. Réponse : 200."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200 && pm.response.json().length) pm.collectionVariables.set('facture_id', pm.response.json()[0].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Émettre les factures dues",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/factures/emission"
+                },
+                "description": "Émission manuelle des périodes dont la date d'émission (J-7 par défaut) est atteinte. Réponses : 201 liste · 422 rien à émettre."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201 && pm.response.json().length) pm.collectionVariables.set('facture_id', pm.response.json()[0].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Détail d'une facture",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/factures/{{facture_id}}"
+                },
+                "description": "Gestionnaire ou locataire de la location. Réponse : 200."
+              }
+            },
+            {
+              "name": "Annuler une facture",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/factures/{{facture_id}}/annulation"
+                },
+                "description": "Réponses : 200 · 409 si un paiement y est imputé.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"motif\": \"Erreur de période\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Facture (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/factures/{{facture_id}}/pdf"
+                },
+                "description": "Réponse : 200 application/pdf."
+              }
+            },
+            {
+              "name": "Quittance (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/factures/{{facture_id}}/quittance"
+                },
+                "description": "Réponses : 200 application/pdf · 422 tant que la facture n'est pas soldée."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paiements",
+          "item": [
+            {
+              "name": "Enregistrer un paiement",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/paiements"
+                },
+                "description": "Total, partiel ou d'avance. moyen : ESPECES, MOBILE_MONEY, VIREMENT. Imputé sur les factures choisies (facultatif), puis la plus ancienne ; l'excédent crée les factures suivantes. nomPayeur obligatoire sans locataire associé.\n\nRéponses : 201 paiement et affectations · 404 · 422.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"montant\": 150000,\n  \"date\": \"2026-12-06\",\n  \"moyen\": \"MOBILE_MONEY\",\n  \"nomPayeur\": null,\n  \"note\": \"Orange Money\",\n  \"factures\": []\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code < 300 && pm.response.text()) {",
+                      "  const j = pm.response.json();",
+                      "  if (j.id !== undefined && j.id !== null) pm.collectionVariables.set('paiement_id', j.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Paiements d'un logement",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/paiements"
+                },
+                "description": "Bailleur ou collaborateur. Réponse : 200."
+              }
+            },
+            {
+              "name": "Annuler un paiement",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/paiements/{{paiement_id}}/annulation"
+                },
+                "description": "Les montants sont retirés des factures. Réponses : 200 · 409 déjà annulé.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"motif\": \"Billets refusés\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reçu (PDF)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/paiements/{{paiement_id}}/recu"
+                },
+                "description": "Gestionnaire ou locataire. Réponse : 200 application/pdf."
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paramètres de facturation",
+          "item": [
+            {
+              "name": "Lire les délais",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/parametres-facturation"
+                },
+                "description": "Réponse : 200."
+              }
+            },
+            {
+              "name": "Modifier les délais",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/parametres-facturation"
+                },
+                "description": "Bailleur uniquement. Réponses : 200 · 403 collaborateur.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"joursEmissionAvant\": 7,\n  \"joursRappelAvant\": 3,\n  \"rappelJourMeme\": true,\n  \"joursPremiereRelance\": 3,\n  \"intervalleRelance\": 7\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Espace locataire",
+          "item": [
+            {
+              "name": "Mes factures",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/moi/factures"
+                },
+                "description": "Uniquement les factures de ses propres locations. Réponse : 200."
+              }
+            },
+            {
+              "name": "Mes paiements",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_facturation}}/api/v1/moi/paiements"
+                },
+                "description": "Uniquement les paiements de ses propres locations. Réponse : 200."
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Factures, paiements, reçus, quittances et délais."
+    },
+    {
+      "name": "svc-notifications",
+      "item": [
+        {
+          "name": "Notifications",
+          "item": [
+            {
+              "name": "Centre de notifications",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_notifications}}/api/v1/moi/notifications"
+                },
+                "description": "100 dernières notifications. Réponse : 200."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 200 && pm.response.json().length) pm.collectionVariables.set('notification_id', pm.response.json()[0].id);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Nombre de non lues",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_notifications}}/api/v1/moi/notifications/non-lues"
+                },
+                "description": "Réponse : 200 `{nombre}`."
+              }
+            },
+            {
+              "name": "Marquer comme lue",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{url_notifications}}/api/v1/moi/notifications/{{notification_id}}/lue"
+                },
+                "description": "Réponses : 204 · 404."
+              }
+            },
+            {
+              "name": "Enregistrer un appareil (push)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{url_notifications}}/api/v1/moi/appareils"
+                },
+                "description": "Jeton FCM du téléphone. plateforme : ANDROID, IOS ou WEB. Réponse : 204.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"jeton\": \"jeton-fcm-du-telephone\",\n  \"plateforme\": \"ANDROID\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Retirer un appareil",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{url_notifications}}/api/v1/moi/appareils/jeton-fcm-du-telephone"
+                },
+                "description": "Réponse : 204."
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Centre de notifications et appareils push."
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "url_utilisateurs",
+      "value": "{{base_url}}",
+      "type": "string"
+    },
+    {
+      "key": "url_logements",
+      "value": "{{base_url}}",
+      "type": "string"
+    },
+    {
+      "key": "url_facturation",
+      "value": "{{base_url}}",
+      "type": "string"
+    },
+    {
+      "key": "url_notifications",
+      "value": "{{base_url}}",
+      "type": "string"
+    },
+    {
+      "key": "jeton_acces",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jeton_renouvellement",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "utilisateur_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "code",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "inscription_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "defi_mfa",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "demande_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secret_mfa",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "logement_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jeton_partage",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "photo_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "location_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "collaboration_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jeton_invitation",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "facture_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paiement_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notification_id",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
