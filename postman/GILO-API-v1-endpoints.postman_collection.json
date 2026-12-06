@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "e9733480-130c-4964-b8a3-e77c9d59fbea",
-    "name": "GILO API v1 – référence des endpoints",
-    "description": "Tous les endpoints de la phase 1, rangés par micro-service, avec un exemple de requête et les réponses possibles.\n\n**Authentification** : la collection utilise le jeton `{{jeton_acces}}` (Bearer). Il est rempli automatiquement par « Vérification du code », « Connexion », « Second facteur » et « Renouveler les jetons » ; les routes publiques n'envoient pas de jeton.\n\n**Adresses** : par défaut tout passe par la passerelle (`base_url`, http://localhost:8080 ; http://localhost avec Nginx). Pour appeler un service directement, donner à `url_utilisateurs`, `url_logements`, `url_facturation` ou `url_notifications` l'adresse du service (ex. http://localhost:8881).\n\n**Identifiants** : les réponses remplissent les variables (logement_id, facture_id, paiement_id…) utilisées par les requêtes suivantes. `code` reçoit à la main le code SMS (journaux de svc-notifications en développement).",
+    "_postman_id": "ca95bf3a-bcff-4177-9b1d-3dc041394a51",
+    "name": "GILO API v1 – endpoints (développement)",
+    "description": "Tous les endpoints de la phase 1, rangés par micro-service, avec un exemple de requête et les réponses possibles. Fichier autonome : toutes les variables sont dans la collection (onglet Variables), aucun environnement à importer.\n\n**Ports de développement** : passerelle 8880, utilisateurs 8881, logements 8882, facturation 8883, notifications 8884. Par défaut chaque requête appelle directement son service (`url_utilisateurs`, `url_logements`, `url_facturation`, `url_notifications`). Pour tout faire passer par la passerelle, remplacer ces quatre valeurs par `{{passerelle}}`.\n\n**Authentification** : le jeton `{{jeton_acces}}` (Bearer) est rempli automatiquement par « Vérification du code », « Connexion », « Second facteur » et « Renouveler les jetons » ; les routes publiques n'envoient pas de jeton.\n\n**Codes reçus** : le code à 6 chiffres s'affiche dans la console de svc-utilisateurs (ligne « Code INSCRIPTION pour … ») et, si svc-notifications tourne, dans Mailpit (http://localhost:8025) pour un envoi par e-mail. Le copier dans la variable `code`.\n\n**Identifiants** : les réponses remplissent les variables (inscription_id, logement_id, facture_id, paiement_id…) utilisées par les requêtes suivantes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -1462,28 +1462,28 @@
   ],
   "variable": [
     {
-      "key": "base_url",
-      "value": "http://localhost:8080",
+      "key": "passerelle",
+      "value": "http://localhost:8880",
       "type": "string"
     },
     {
       "key": "url_utilisateurs",
-      "value": "{{base_url}}",
+      "value": "http://localhost:8881",
       "type": "string"
     },
     {
       "key": "url_logements",
-      "value": "{{base_url}}",
+      "value": "http://localhost:8882",
       "type": "string"
     },
     {
       "key": "url_facturation",
-      "value": "{{base_url}}",
+      "value": "http://localhost:8883",
       "type": "string"
     },
     {
       "key": "url_notifications",
-      "value": "{{base_url}}",
+      "value": "http://localhost:8884",
       "type": "string"
     },
     {
