@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "daae6183-fe16-43d7-9e7d-bd9da7592c6b",
+    "_postman_id": "a232eba7-92cd-4e53-b5cb-6756e265f1af",
     "name": "GILO API v1 – micro-services, phase 1",
-    "description": "Scénario complet de l'API GILO à travers la passerelle : inscription et connexion (jetons GILO), renouvellement et détection de vol de jeton, logements, locataires, collaborateurs, factures, paiements partiels et d'avance, PDF, notifications, double authentification et mot de passe.\n\n**Préparation**\n1. `docker compose up -d --build`, puis `docker compose logs -f svc-notifications` pour lire les codes SMS simulés.\n2. Importer cette collection et l'environnement « GILO local ».\n3. Exécuter les dossiers dans l'ordre. Dans « 01 Inscriptions », copier chaque code dans la variable `code_…` avant d'envoyer la vérification.\n4. Ensuite, la suite peut tourner dans le lanceur (Runner), sauf le dossier 05 (images à choisir) et la réinitialisation du mot de passe (code SMS).\n\nLes services communiquent par événements : quelques requêtes attendent 2,5 s pour laisser les copies locales se mettre à jour.\n\n`base_url` vaut http://localhost (Nginx) ou http://localhost:8080 (passerelle lancée directement).",
+    "description": "Scénario complet de l'API GILO à travers la passerelle : inscription et connexion (jetons GILO), renouvellement et détection de vol de jeton, logements, locataires, collaborateurs, factures, paiements partiels et d'avance, PDF, notifications, double authentification et mot de passe.\n\n**Préparation**\n1. `docker compose up -d --build`, puis `docker compose logs -f svc-notifications` pour lire les codes SMS simulés.\n2. Importer cette collection et l'environnement « GILO local ».\n3. Exécuter les dossiers dans l'ordre. Dans « 01 Inscriptions », copier chaque code dans la variable `code_…` avant d'envoyer la vérification.\n4. Ensuite, la suite peut tourner dans le lanceur (Runner), sauf le dossier 05 (images à choisir) et la réinitialisation du mot de passe (code SMS).\n\nLes services communiquent par événements : quelques requêtes attendent 2,5 s pour laisser les copies locales se mettre à jour.\n\n`base_url` vaut http://localhost:8880 (passerelle de développement) ; http://localhost avec Nginx (Docker).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -18,7 +18,14 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/.well-known/jwks.json"
+              "raw": "{{base_url}}/.well-known/jwks.json",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                ".well-known",
+                "jwks.json"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -73,7 +80,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/inscription"
+              "raw": "{{base_url}}/api/v1/auth/inscription",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "inscription"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -111,7 +127,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/inscription"
+              "raw": "{{base_url}}/api/v1/auth/inscription",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "inscription"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -151,7 +176,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/verification"
+              "raw": "{{base_url}}/api/v1/auth/verification",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "verification"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -204,7 +238,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/inscription"
+              "raw": "{{base_url}}/api/v1/auth/inscription",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "inscription"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -244,7 +287,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/verification"
+              "raw": "{{base_url}}/api/v1/auth/verification",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "verification"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -297,7 +349,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/inscription"
+              "raw": "{{base_url}}/api/v1/auth/inscription",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "inscription"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -337,7 +398,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/verification"
+              "raw": "{{base_url}}/api/v1/auth/verification",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "verification"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -390,7 +460,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/renvoi-code"
+              "raw": "{{base_url}}/api/v1/auth/renvoi-code",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "renvoi-code"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -435,7 +514,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/connexion"
+              "raw": "{{base_url}}/api/v1/auth/connexion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -482,7 +570,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/connexion"
+              "raw": "{{base_url}}/api/v1/auth/connexion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -529,7 +626,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/connexion"
+              "raw": "{{base_url}}/api/v1/auth/connexion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -576,7 +682,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/connexion"
+              "raw": "{{base_url}}/api/v1/auth/connexion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -614,7 +729,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/connexion"
+              "raw": "{{base_url}}/api/v1/auth/connexion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -653,7 +777,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "jetons",
+                "renouvellement"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -705,7 +839,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "jetons",
+                "renouvellement"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -744,7 +888,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "jetons",
+                "renouvellement"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -782,7 +936,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/connexion"
+              "raw": "{{base_url}}/api/v1/auth/connexion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -830,7 +993,15 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi"
+              "raw": "{{base_url}}/api/v1/moi",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -867,7 +1038,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi"
+              "raw": "{{base_url}}/api/v1/moi",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -908,7 +1087,16 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/photo"
+              "raw": "{{base_url}}/api/v1/moi/photo",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "photo"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -950,7 +1138,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/photo"
+              "raw": "{{base_url}}/api/v1/moi/photo",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "photo"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -981,7 +1178,15 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi"
+              "raw": "{{base_url}}/api/v1/moi",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -1015,7 +1220,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements"
+              "raw": "{{base_url}}/api/v1/logements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1065,7 +1278,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements"
+              "raw": "{{base_url}}/api/v1/logements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1110,7 +1331,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements"
+              "raw": "{{base_url}}/api/v1/logements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1151,7 +1380,15 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements"
+              "raw": "{{base_url}}/api/v1/logements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1183,7 +1420,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1220,7 +1466,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1261,7 +1516,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1292,7 +1556,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/partage/{{jetonPartage}}"
+              "raw": "{{base_url}}/api/v1/logements/partage/{{jetonPartage}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "partage",
+                "{{jetonPartage}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1329,7 +1603,17 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "photos"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1372,7 +1656,19 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos/{{photoId}}/couverture"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos/{{photoId}}/couverture",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "photos",
+                "{{photoId}}",
+                "couverture"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1403,7 +1699,18 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos/{{photoId}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos/{{photoId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "photos",
+                "{{photoId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1434,7 +1741,18 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos/{{photoId}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/photos/{{photoId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "photos",
+                "{{photoId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1476,7 +1794,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/locations"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/locations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "locations"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1525,7 +1853,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/locations"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/locations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "locations"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1570,7 +1908,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}/locations"
+              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}/locations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logement2Id}}",
+                "locations"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1610,7 +1958,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/locations"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/locations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "locations"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1642,7 +2000,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/locations"
+              "raw": "{{base_url}}/api/v1/moi/locations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "locations"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1684,7 +2051,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/collaborations"
+              "raw": "{{base_url}}/api/v1/collaborations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "collaborations"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1734,7 +2109,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/collaborations"
+              "raw": "{{base_url}}/api/v1/collaborations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "collaborations"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1774,7 +2157,18 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/collaborations/invitations/{{jeton_invitation}}/acceptation"
+              "raw": "{{base_url}}/api/v1/collaborations/invitations/{{jeton_invitation}}/acceptation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "collaborations",
+                "invitations",
+                "{{jeton_invitation}}",
+                "acceptation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1811,7 +2205,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "jetons",
+                "renouvellement"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -1851,7 +2255,15 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements"
+              "raw": "{{base_url}}/api/v1/logements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1896,7 +2308,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logement2Id}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1927,7 +2348,16 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1958,7 +2388,15 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/collaborations"
+              "raw": "{{base_url}}/api/v1/collaborations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "collaborations"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -1995,7 +2433,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/parametres-facturation"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/parametres-facturation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "parametres-facturation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2032,7 +2480,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/parametres-facturation"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/parametres-facturation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "parametres-facturation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2077,7 +2535,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/parametres-facturation"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/parametres-facturation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "parametres-facturation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2117,7 +2585,18 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures/emission"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures/emission",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "factures",
+                "emission"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2168,7 +2647,18 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures/emission"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures/emission",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "factures",
+                "emission"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2204,7 +2694,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "paiements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2248,7 +2748,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/factures/{{factureId}}"
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "factures",
+                "{{factureId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2284,7 +2793,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/quittance"
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/quittance",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "factures",
+                "{{factureId}}",
+                "quittance"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2320,7 +2839,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "paiements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2375,7 +2904,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "factures"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2410,7 +2949,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "paiements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2447,7 +2996,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}/paiements"
+              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}/paiements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logement2Id}}",
+                "paiements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2492,7 +3051,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}/paiements"
+              "raw": "{{base_url}}/api/v1/logements/{{logement2Id}}/paiements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logement2Id}}",
+                "paiements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2542,7 +3111,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "paiements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2587,7 +3166,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/pdf"
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/pdf",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "factures",
+                "{{factureId}}",
+                "pdf"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2619,7 +3208,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/quittance"
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/quittance",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "factures",
+                "{{factureId}}",
+                "quittance"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2651,7 +3250,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/recu"
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/recu",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "{{paiementId}}",
+                "recu"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2683,7 +3292,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/recu"
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/recu",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "{{paiementId}}",
+                "recu"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2715,7 +3334,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/paiements/{{paiementSansLocataireId}}/recu"
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementSansLocataireId}}/recu",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "{{paiementSansLocataireId}}",
+                "recu"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2752,7 +3381,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/factures"
+              "raw": "{{base_url}}/api/v1/moi/factures",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "factures"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2787,7 +3425,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/paiements"
+              "raw": "{{base_url}}/api/v1/moi/paiements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "paiements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2819,7 +3466,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/factures",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "factures"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2855,7 +3512,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/paiements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "paiements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2905,7 +3572,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/annulation"
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}/annulation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "factures",
+                "{{factureId}}",
+                "annulation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2950,7 +3627,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/annulation"
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/annulation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "{{paiementId}}",
+                "annulation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -2995,7 +3682,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/annulation"
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/annulation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "{{paiementId}}",
+                "annulation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3036,7 +3733,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/factures/{{factureId}}"
+              "raw": "{{base_url}}/api/v1/factures/{{factureId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "factures",
+                "{{factureId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3073,7 +3779,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/annulation"
+              "raw": "{{base_url}}/api/v1/paiements/{{paiementId}}/annulation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "paiements",
+                "{{paiementId}}",
+                "annulation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3118,7 +3834,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/notifications"
+              "raw": "{{base_url}}/api/v1/moi/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "notifications"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3164,7 +3889,17 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/notifications/non-lues"
+              "raw": "{{base_url}}/api/v1/moi/notifications/non-lues",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "notifications",
+                "non-lues"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3195,7 +3930,18 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/notifications/{{notificationId}}/lue"
+              "raw": "{{base_url}}/api/v1/moi/notifications/{{notificationId}}/lue",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "notifications",
+                "{{notificationId}}",
+                "lue"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3231,7 +3977,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/appareils"
+              "raw": "{{base_url}}/api/v1/moi/appareils",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "appareils"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3271,7 +4026,17 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/appareils/jeton-fcm-de-test-{{tel_locataire}}"
+              "raw": "{{base_url}}/api/v1/moi/appareils/jeton-fcm-de-test-{{tel_locataire}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "appareils",
+                "jeton-fcm-de-test-{{tel_locataire}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3302,7 +4067,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/notifications"
+              "raw": "{{base_url}}/api/v1/moi/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "notifications"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3343,7 +4117,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/locations/{{locationId}}/fin"
+              "raw": "{{base_url}}/api/v1/locations/{{locationId}}/fin",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "locations",
+                "{{locationId}}",
+                "fin"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3384,7 +4168,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3419,7 +4212,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/factures"
+              "raw": "{{base_url}}/api/v1/moi/factures",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "factures"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3451,7 +4253,16 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3482,7 +4293,17 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/desactivation"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/desactivation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "desactivation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3514,7 +4335,17 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/reactivation"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}/reactivation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}",
+                "reactivation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3546,7 +4377,16 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/collaborations/{{collaborationId}}"
+              "raw": "{{base_url}}/api/v1/collaborations/{{collaborationId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "collaborations",
+                "{{collaborationId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3577,7 +4417,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logementId}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logementId}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logementId}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3623,7 +4472,15 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements"
+              "raw": "{{base_url}}/api/v1/logements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3664,7 +4521,16 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logement3Id}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logement3Id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logement3Id}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3695,7 +4561,16 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/logements/{{logement3Id}}"
+              "raw": "{{base_url}}/api/v1/logements/{{logement3Id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "logements",
+                "{{logement3Id}}"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3731,7 +4606,17 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/mfa/activation"
+              "raw": "{{base_url}}/api/v1/moi/mfa/activation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "mfa",
+                "activation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3772,7 +4657,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/mfa/confirmation"
+              "raw": "{{base_url}}/api/v1/moi/mfa/confirmation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "mfa",
+                "confirmation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -3840,7 +4735,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/connexion"
+              "raw": "{{base_url}}/api/v1/auth/connexion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -3882,7 +4786,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/mfa/verification"
+              "raw": "{{base_url}}/api/v1/auth/mfa/verification",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "mfa",
+                "verification"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -3920,7 +4834,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/mfa/verification"
+              "raw": "{{base_url}}/api/v1/auth/mfa/verification",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "mfa",
+                "verification"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -3983,7 +4907,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/mfa/desactivation"
+              "raw": "{{base_url}}/api/v1/moi/mfa/desactivation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "mfa",
+                "desactivation"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -4033,7 +4967,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/moi/mot-de-passe"
+              "raw": "{{base_url}}/api/v1/moi/mot-de-passe",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "moi",
+                "mot-de-passe"
+              ]
             },
             "auth": {
               "type": "bearer",
@@ -4079,7 +5022,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement"
+              "raw": "{{base_url}}/api/v1/auth/jetons/renouvellement",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "jetons",
+                "renouvellement"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -4117,7 +5070,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/connexion"
+              "raw": "{{base_url}}/api/v1/auth/connexion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "connexion"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -4155,7 +5117,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/mot-de-passe/oubli"
+              "raw": "{{base_url}}/api/v1/auth/mot-de-passe/oubli",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "mot-de-passe",
+                "oubli"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -4195,7 +5167,17 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/mot-de-passe/reinitialisation"
+              "raw": "{{base_url}}/api/v1/auth/mot-de-passe/reinitialisation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "mot-de-passe",
+                "reinitialisation"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -4234,7 +5216,16 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/auth/deconnexion"
+              "raw": "{{base_url}}/api/v1/auth/deconnexion",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "deconnexion"
+              ]
             },
             "auth": {
               "type": "noauth"
@@ -4267,7 +5258,7 @@
   "variable": [
     {
       "key": "base_url",
-      "value": "http://localhost",
+      "value": "http://localhost:8880",
       "type": "string"
     },
     {
