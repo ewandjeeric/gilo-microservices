@@ -11,6 +11,8 @@
     <name>GILO – service notifications</name>
 
     <dependencies>
+        <!-- Module du même dépôt : construit avec le service (mvn -pl <service> -am) -->
+        <dependency><groupId>com.gilo</groupId><artifactId>gilo-commun</artifactId></dependency>
         <!-- Envoi des e-mails par SMTP (codes de vérification, invitations, alertes) -->
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-mail</artifactId></dependency>
     </dependencies>
@@ -18,31 +20,6 @@
     <build>
         <finalName>svc-notifications</finalName>
         <plugins>
-            <!-- Sources et scripts SQL de la bibliothèque commune, lus dans le répertoire local -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>sources-gilo-commun</id>
-                        <phase>generate-sources</phase>
-                        <goals><goal>add-source</goal></goals>
-                        <configuration>
-                            <sources><source>${project.basedir}/../gilo-commun/src/main/java</source></sources>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>ressources-gilo-commun</id>
-                        <phase>generate-resources</phase>
-                        <goals><goal>add-resource</goal></goals>
-                        <configuration>
-                            <resources>
-                                <resource><directory>${project.basedir}/../gilo-commun/src/main/resources</directory></resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
         </plugins>
     </build>

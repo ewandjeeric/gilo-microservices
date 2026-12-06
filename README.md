@@ -22,14 +22,14 @@ docker compose logs -f svc-notifications   # codes SMS simulés en développemen
 Lancer un service seul pendant le développement :
 
 ```bash
-docker compose up -d postgres rabbitmq
-cd svc-logements && mvn spring-boot:run   # idem pour les autres services, la passerelle en dernier
+mvn install -DskipTests                    # à la racine, puis après chaque modification de gilo-commun
+docker compose up -d rabbitmq mailpit
+cd svc-logements && mvn spring-boot:run    # idem pour les autres services, la passerelle en dernier
 ```
 
-`gilo-commun` n'est pas un artefact à télécharger ni à installer : chaque service compile directement les
-sources du répertoire local `../gilo-commun` (build-helper-maven-plugin, voir le pom de chaque service), et
-hérite de ses dépendances par le pom parent. Le dépôt doit donc garder sa structure (services et gilo-commun
-côte à côte). Dans l'IDE, ouvrir le `pom.xml` racine.
+`gilo-commun` est un module de ce dépôt dont chaque service dépend. Dans l'IDE (IntelliJ, Eclipse), ouvrir le
+`pom.xml` racine : le module est résolu directement dans l'espace de travail, sans `mvn install`. En ligne de
+commande, `mvn install` à la racine le met à disposition des services.
 
 ## Lancement local (sans Docker pour les services)
 
@@ -51,7 +51,7 @@ doit avoir la même valeur pour tous les services et la passerelle.
 
 | Module | Port | Base | Rôle |
 |---|---|---|---|
-| `gilo-commun` | – | – | Sources partagées, compilées dans chaque service : erreurs, sécurité JWT, événements (outbox, réception idempotente), journal, contrats d'événements |
+| `gilo-commun` | – | – | Bibliothèque partagée par les services : erreurs, sécurité JWT, événements (outbox, réception idempotente), journal, contrats d'événements |
 | `passerelle-api` | 8080 | – | Spring Cloud Gateway : vérification des jetons, routage, limites de débit, identifiant de corrélation |
 | `svc-utilisateurs` | 8081 | gilo_utilisateurs | Inscription, connexion, jetons, MFA, mot de passe, profil, collaborateurs |
 | `svc-logements` | 8082 | gilo_logements | Logements, photos, partage, locations |
