@@ -56,6 +56,7 @@ services:
       GILO_AUTH_CLE_SIGNATURE: ${GILO_AUTH_CLE_SIGNATURE}
       GILO_AUTH_SECRET_CODES: ${GILO_AUTH_SECRET_CODES}
       GILO_AUTH_CLE_MFA: ${GILO_AUTH_CLE_MFA}
+      GILO_AUTH_JOURNALISER_CODES: ${GILO_AUTH_JOURNALISER_CODES:-true}
     volumes:
       - fichiers-utilisateurs:/donnees/fichiers
 

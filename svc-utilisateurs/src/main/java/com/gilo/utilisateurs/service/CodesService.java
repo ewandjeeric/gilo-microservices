@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,8 @@ import com.gilo.utilisateurs.repository.CodeVerificationRepository;
 @Service
 public class CodesService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(CodesService.class);
+
     private final CodeVerificationRepository codes;
     private final Empreintes empreintes;
     private final PublicateurEvenements evenements;
@@ -33,6 +37,10 @@ public class CodesService {
         this.evenements = evenements;
         this.proprietes = proprietes;
         this.horloge = horloge;
+        if (proprietes.journaliserCodes()) {
+            LOG.warn("Les codes de vérification sont écrits dans les journaux (gilo.auth.journaliser-codes=true) : "
+                    + "à désactiver en production avec GILO_AUTH_JOURNALISER_CODES=false");
+        }
     }
 
     /** Crée un code et publie sa demande d'envoi. Limité à N envois par contact et par heure. */
@@ -47,6 +55,10 @@ public class CodesService {
                 maintenant.plus(proprietes.dureeCode()), maintenant));
         evenements.publier(new CodeVerificationDemande(contact, Contacts.estEmail(contact), code,
                 langue == null ? "fr" : langue, type.name()));
+        if (proprietes.journaliserCodes()) {
+            // Visible dès la création, sans dépendre de RabbitMQ ni du service Notifications
+            LOG.info("Code {} pour {} (demande {}) : {}", type, contact, c.getId(), code);
+        }
         return c;
     }
 
