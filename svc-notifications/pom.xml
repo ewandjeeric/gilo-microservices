@@ -13,6 +13,14 @@
     <dependencies>
         <!-- Envoi des e-mails par SMTP (codes de vérification, invitations, alertes) -->
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-mail</artifactId></dependency>
+        <!-- Développement : redémarrage automatique à chaque compilation, LiveReload.
+             Désactivé en production : exclu du jar exécutable et inactif avec java -jar. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+        </dependency>
     </dependencies>
 
     <build>
