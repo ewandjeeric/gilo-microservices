@@ -3,10 +3,18 @@
 spring:
   datasource:
     password: mot-de-passe-de-gilouser
-  # Mailpit en local (docker compose up -d mailpit) : e-mails visibles sur http://localhost:8025
+  # Gmail : mot de passe d'application du compte gilo.notifs@gmail.com (16 caractères, espaces compris)
   mail:
-    host: localhost
-    port: 1025
+    password: "mot de passe d'application"
+  # Pour tester sans envoyer de vrais e-mails, utiliser Mailpit (docker compose up -d mailpit,
+  # e-mails visibles sur http://localhost:8025) à la place :
+  #   host: localhost
+  #   port: 1025
+  #   username: ""
+  #   properties:
+  #     mail.smtp.auth: false
+  #     mail.smtp.starttls.enable: false
+  #     mail.smtp.starttls.required: false
 
 gilo:
   notifications:

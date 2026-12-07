@@ -90,12 +90,14 @@ services:
       DB_USER: gilo_notifications
       # Développement : les codes SMS simulés apparaissent dans « docker compose logs svc-notifications »
       GILO_NOTIFICATIONS_JOURNALISERCONTENU: "true"
-      # E-mails envoyés à Mailpit (boîte de test, http://localhost:8025) ; en production, l'hôte SMTP réel
-      SPRING_MAIL_HOST: ${SMTP_HOTE:-mailpit}
-      SPRING_MAIL_PORT: ${SMTP_PORT:-1025}
-      SPRING_MAIL_USERNAME: ${SMTP_UTILISATEUR:-}
-      SPRING_MAIL_PASSWORD: ${SMTP_MOT_DE_PASSE:-}
-      GILO_EMAIL_EXPEDITEUR: ${GILO_EMAIL_EXPEDITEUR:-GILO <no-reply@gilo.cm>}
+      # E-mails : Gmail si SMTP_MOT_DE_PASSE est renseigné dans .env, sinon Mailpit (http://localhost:8025)
+      SMTP_HOTE: ${SMTP_HOTE:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_UTILISATEUR: ${SMTP_UTILISATEUR:-}
+      SMTP_MOT_DE_PASSE: ${SMTP_MOT_DE_PASSE:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      GILO_EMAIL_EXPEDITEUR: ${GILO_EMAIL_EXPEDITEUR:-GILO <gilo.notifs@gmail.com>}
 
   # Boîte e-mail de développement : capte tous les e-mails envoyés (aucun ne part réellement)
   mailpit:

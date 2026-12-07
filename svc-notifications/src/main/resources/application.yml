@@ -50,9 +50,18 @@ spring:
   #   SPRING_MAIL_HOST=smtp.fournisseur.com  SPRING_MAIL_PORT=587
   #   SPRING_MAIL_USERNAME=...  SPRING_MAIL_PASSWORD=...
   #   SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH=true  SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE=true
+  # Envoi par Gmail (compte gilo.notifs@gmail.com, mot de passe d'application). Le mot de passe n'est
+  # jamais dans le dépôt : variable SMTP_MOT_DE_PASSE ou application-local.yml (spring.mail.password).
   mail:
+    host: ${SMTP_HOTE:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_UTILISATEUR:gilo.notifs@gmail.com}
+    password: ${SMTP_MOT_DE_PASSE:}
     default-encoding: UTF-8
     properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:true}
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
@@ -89,7 +98,8 @@ gilo:
     abonnements: utilisateurs.*,logements.*,facturation.*
   notifications:
     email:
-      expediteur: ${GILO_EMAIL_EXPEDITEUR:GILO <no-reply@gilo.cm>}
+      # Gmail impose l'adresse du compte authentifié comme expéditeur
+      expediteur: ${GILO_EMAIL_EXPEDITEUR:GILO <gilo.notifs@gmail.com>}
     # Écrit le contenu des messages simulés (codes compris) dans les journaux : développement uniquement
     journaliser-contenu: false
     tentatives-max: 3
