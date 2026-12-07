@@ -30,7 +30,15 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-        </dependencies>
+            <!-- Développement : redémarrage automatique à chaque compilation, LiveReload.
+             Désactivé en production : exclu du jar exécutable et inactif avec java -jar. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
     </dependencyManagement>
 
     <dependencies>
