@@ -11,6 +11,8 @@
     <name>GILO – service utilisateurs et authentification</name>
 
     <dependencies>
+        <!-- Module du même dépôt (bibliothèque commune) -->
+        <dependency><groupId>com.gilo</groupId><artifactId>gilo-commun</artifactId></dependency>
         <!-- Argon2id pour les mots de passe (Spring Security s'appuie sur Bouncy Castle) -->
         <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId></dependency>
         <!-- Développement : redémarrage automatique à chaque compilation, LiveReload.
@@ -26,31 +28,6 @@
     <build>
         <finalName>svc-utilisateurs</finalName>
         <plugins>
-            <!-- Sources et scripts SQL de la bibliothèque commune, lus dans le répertoire local -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>sources-gilo-commun</id>
-                        <phase>generate-sources</phase>
-                        <goals><goal>add-source</goal></goals>
-                        <configuration>
-                            <sources><source>${project.basedir}/../gilo-commun/src/main/java</source></sources>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>ressources-gilo-commun</id>
-                        <phase>generate-resources</phase>
-                        <goals><goal>add-resource</goal></goals>
-                        <configuration>
-                            <resources>
-                                <resource><directory>${project.basedir}/../gilo-commun/src/main/resources</directory></resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
         </plugins>
     </build>

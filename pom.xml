@@ -35,6 +35,11 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
+                <groupId>com.gilo</groupId>
+                <artifactId>gilo-commun</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
                 <version>${spring-cloud.version}</version>
@@ -56,8 +61,8 @@
 
     <!--
       Dépendances de la bibliothèque commune, héritées par gilo-commun et par chaque service.
-      Les services compilent directement les sources du répertoire local ../gilo-commun
-      (build-helper-maven-plugin) : aucun artefact gilo-commun n'est à installer ni à télécharger.
+      Les services dépendent du module gilo-commun du même dépôt : Maven le construit avec eux
+      (-am, ou mvn install à la racine) et les IDE le résolvent directement dans l'espace de travail.
     -->
     <dependencies>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>

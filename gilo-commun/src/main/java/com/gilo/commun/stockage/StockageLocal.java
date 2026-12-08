@@ -10,6 +10,8 @@ import java.nio.file.FileAlreadyExistsException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -22,6 +24,8 @@ import com.gilo.commun.erreur.RessourceIntrouvableException;
 @ConditionalOnProperty("gilo.stockage.racine")
 class StockageLocal implements StockageFichiers {
 
+    private static final Logger LOG = LoggerFactory.getLogger(StockageLocal.class);
+
     /** Nom des fichiers : date et heure du chargement, à la milliseconde (fuseau de GILO). */
     private static final DateTimeFormatter HORODATAGE = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
 
@@ -32,6 +36,8 @@ class StockageLocal implements StockageFichiers {
         this.racine = Path.of(racine).toAbsolutePath().normalize();
         this.horloge = horloge;
         Files.createDirectories(this.racine);
+        LOG.info("Stockage des fichiers dans {} : un répertoire par objet, fichiers nommés aaaaMMjj-HHmmss-SSS.<ext>",
+                this.racine);
     }
 
     /**
@@ -42,6 +48,9 @@ class StockageLocal implements StockageFichiers {
      */
     @Override
     public String enregistrer(String dossier, String extension, byte[] contenu) {
+        if (extension != null && !extension.matches("[A-Za-z0-9]{1,10}")) {
+            throw new IllegalArgumentException("Extension de fichier invalide : " + extension);
+        }
         String base = dossier + "/" + LocalDateTime.now(horloge).format(HORODATAGE);
         String suffixe = extension == null || extension.isBlank() ? "" : "." + extension;
         for (int n = 0; n < 100; n++) {
