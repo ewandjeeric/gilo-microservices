@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "e9733480-130c-4964-b8a3-e77c9d59fbea",
-    "name": "GILO API v1 – référence des endpoints",
-    "description": "Tous les endpoints de la phase 1, rangés par micro-service, avec un exemple de requête et les réponses possibles.\n\n**Authentification** : la collection utilise le jeton `{{jeton_acces}}` (Bearer). Il est rempli automatiquement par « Vérification du code », « Connexion », « Second facteur » et « Renouveler les jetons » ; les routes publiques n'envoient pas de jeton.\n\n**Adresses** : par défaut tout passe par la passerelle (`base_url`, http://localhost:8080 ; http://localhost avec Nginx). Pour appeler un service directement, donner à `url_utilisateurs`, `url_logements`, `url_facturation` ou `url_notifications` l'adresse du service (ex. http://localhost:8881).\n\n**Identifiants** : les réponses remplissent les variables (logement_id, facture_id, paiement_id…) utilisées par les requêtes suivantes. `code` reçoit à la main le code SMS (journaux de svc-notifications en développement).",
+    "_postman_id": "b8624054-a4e2-4385-85fc-cdfdce075c54",
+    "name": "GILO API v1 – endpoints (développement)",
+    "description": "Tous les endpoints de la phase 1, rangés par micro-service, avec un exemple de requête et les réponses possibles. Fichier autonome : toutes les variables sont dans la collection (onglet Variables), aucun environnement à importer.\n\n**Ports de développement** : passerelle 8880, utilisateurs 8881, logements 8882, facturation 8883, notifications 8884. Par défaut chaque requête appelle directement son service (`url_utilisateurs`, `url_logements`, `url_facturation`, `url_notifications`). Pour tout faire passer par la passerelle, remplacer ces quatre valeurs par `{{passerelle}}`.\n\n**Authentification** : le jeton `{{jeton_acces}}` (Bearer) est rempli automatiquement par « Vérification du code », « Connexion », « Second facteur » et « Renouveler les jetons » ; les routes publiques n'envoient pas de jeton.\n\n**Codes reçus** : le code à 6 chiffres s'affiche dans la console de svc-utilisateurs (ligne « Code INSCRIPTION pour … ») et, si svc-notifications tourne, dans Mailpit (http://localhost:8025) pour un envoi par e-mail. Le copier dans la variable `code`.\n\n**Identifiants** : les réponses remplissent les variables (inscription_id, logement_id, facture_id, paiement_id…) utilisées par les requêtes suivantes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -28,15 +28,25 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/pays?langue=fr",
+                  "raw": "http://localhost:8880/api/v1/auth/pays?langue=fr",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "pays"
+                  ],
                   "query": [
                     {
                       "key": "langue",
-                      "value": "fr"
+                      "value": "fr",
+                      "description": "fr ou en : langue des noms de pays"
                     }
                   ]
                 },
-                "description": "Liste des pays proposés à l'inscription : code ISO, nom (fr ou en) et indicatif téléphonique.",
+                "description": "Public. Pays proposés à l'inscription, triés par nom : `[{code, nom, indicatif}]`, ex. `{\"code\": \"CM\", \"nom\": \"Cameroun\", \"indicatif\": \"+237\"}`. Réponse : 200.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -53,9 +63,18 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/inscription"
+                  "raw": "http://localhost:8880/api/v1/auth/inscription",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "inscription"
+                  ]
                 },
-                "description": "Crée le compte en attente et envoie un code à 6 chiffres. canal : EMAIL ou SMS (facultatif ; par défaut SMS si un téléphone est donné, sinon e-mail). En développement, les e-mails arrivent dans Mailpit : http://localhost:8025.\n\nRéponses : 201 `{inscriptionId}` · 400 champ invalide · 409 contact déjà utilisé · 422 mot de passe non conforme · 429 trop de codes.",
+                "description": "Crée le compte en attente et envoie un code à 6 chiffres. pays : code ISO à 2 lettres (CM par défaut, liste via « Pays ») ; il donne l'indicatif ajouté au numéro national (690112233 + CM → +237690112233). Un numéro saisi avec indicatif (+… ou 00…) doit correspondre au pays. canal : EMAIL ou SMS (facultatif ; par défaut SMS si un téléphone est donné, sinon e-mail). En développement, les e-mails arrivent dans Mailpit : http://localhost:8025.\n\nRéponses : 201 `{inscriptionId}` · 400 champ invalide · 409 contact déjà utilisé · 422 mot de passe non conforme, pays non pris en charge ou numéro incompatible avec le pays · 429 trop de codes.",
                 "auth": {
                   "type": "noauth"
                 },
@@ -95,7 +114,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/verification"
+                  "raw": "http://localhost:8880/api/v1/auth/verification",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "verification"
+                  ]
                 },
                 "description": "Active le compte (rôles bailleur et locataire) et ouvre une session : renvoie directement les jetons.\n\nRéponses : 200 jetons · 401 code incorrect ou expiré (5 essais) · 409 compte déjà activé.",
                 "auth": {
@@ -140,7 +168,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/renvoi-code"
+                  "raw": "http://localhost:8880/api/v1/auth/renvoi-code",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "renvoi-code"
+                  ]
                 },
                 "description": "Nouveau code pour une inscription non vérifiée, éventuellement par un autre canal (EMAIL ou SMS). Réponses : 200 `{inscriptionId}` (nouvel identifiant) · 404 · 422 contact manquant pour ce canal · 429.",
                 "auth": {
@@ -182,7 +219,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/connexion"
+                  "raw": "http://localhost:8880/api/v1/auth/connexion",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "connexion"
+                  ]
                 },
                 "description": "Identifiant : téléphone (690… ou +237690…) ou e-mail.\n\nRéponses : 200 jetons, ou `mfaRequis: true` avec `defiMfa` si la double authentification est active · 401 identifiant ou mot de passe incorrect · 403 compte non vérifié ou suspendu · 429 compte bloqué 15 min après 5 échecs.",
                 "auth": {
@@ -227,7 +273,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/mfa/verification"
+                  "raw": "http://localhost:8880/api/v1/auth/mfa/verification",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "mfa",
+                    "verification"
+                  ]
                 },
                 "description": "Après une connexion qui a renvoyé `mfaRequis`. Code de l'application d'authentification ou code de secours.\n\nRéponses : 200 jetons (claim amr : pwd, otp) · 401 code incorrect ou défi expiré (5 min).",
                 "auth": {
@@ -272,7 +328,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/jetons/renouvellement"
+                  "raw": "http://localhost:8880/api/v1/auth/jetons/renouvellement",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "jetons",
+                    "renouvellement"
+                  ]
                 },
                 "description": "Échange le jeton de renouvellement contre un nouveau couple de jetons ; l'ancien ne sert plus. Réutiliser un jeton déjà échangé ferme toute la session.\n\nRéponses : 200 jetons · 401 session expirée ou révoquée.",
                 "auth": {
@@ -317,7 +383,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/deconnexion"
+                  "raw": "http://localhost:8880/api/v1/auth/deconnexion",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "deconnexion"
+                  ]
                 },
                 "description": "Ferme la session de l'appareil. Réponse : 204 (même si le jeton est inconnu).",
                 "auth": {
@@ -345,7 +420,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/mot-de-passe/oubli"
+                  "raw": "http://localhost:8880/api/v1/auth/mot-de-passe/oubli",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "mot-de-passe",
+                    "oubli"
+                  ]
                 },
                 "description": "Envoie un code au contact. Réponse identique que le compte existe ou non : 202 `{demandeId}`.",
                 "auth": {
@@ -387,7 +472,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/auth/mot-de-passe/reinitialisation"
+                  "raw": "http://localhost:8880/api/v1/auth/mot-de-passe/reinitialisation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "auth",
+                    "mot-de-passe",
+                    "reinitialisation"
+                  ]
                 },
                 "description": "Toutes les sessions sont fermées. Réponses : 204 · 401 code incorrect · 422 mot de passe non conforme.",
                 "auth": {
@@ -410,7 +505,14 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/.well-known/jwks.json"
+                  "raw": "http://localhost:8880/.well-known/jwks.json",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    ".well-known",
+                    "jwks.json"
+                  ]
                 },
                 "description": "Clé publique de vérification des jetons (ES256), lue par la passerelle et les services. Réponse : 200.",
                 "auth": {
@@ -429,9 +531,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi"
+                  "raw": "http://localhost:8880/api/v1/moi",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi"
+                  ]
                 },
-                "description": "Réponse : 200 profil (rôles, MFA actif, présence d'une photo)."
+                "description": "Réponse : 200 profil (pays, rôles, MFA actif, présence d'une photo)."
               }
             },
             {
@@ -445,7 +555,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi"
+                  "raw": "http://localhost:8880/api/v1/moi",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi"
+                  ]
                 },
                 "description": "Champs facultatifs. theme : CLAIR ou SOMBRE ; langue : fr ou en. Réponse : 200 profil.",
                 "body": {
@@ -465,7 +583,16 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi/photo"
+                  "raw": "http://localhost:8880/api/v1/moi/photo",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "photo"
+                  ]
                 },
                 "description": "Champ `fichier` : JPG ou PNG, 5 Mo maximum. Réponses : 200 profil · 422 format refusé.",
                 "body": {
@@ -486,7 +613,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi/photo"
+                  "raw": "http://localhost:8880/api/v1/moi/photo",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "photo"
+                  ]
                 },
                 "description": "Réponses : 200 image · 404 aucune photo."
               }
@@ -502,7 +638,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi/contact"
+                  "raw": "http://localhost:8880/api/v1/moi/contact",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "contact"
+                  ]
                 },
                 "description": "Nouveau téléphone ou e-mail ; un code y est envoyé. Réponses : 202 `{demandeId}` · 409 contact déjà utilisé.",
                 "body": {
@@ -541,7 +686,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi/contact/verification"
+                  "raw": "http://localhost:8880/api/v1/moi/contact/verification",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "contact",
+                    "verification"
+                  ]
                 },
                 "description": "Réponses : 200 profil · 401 code incorrect.",
                 "body": {
@@ -566,7 +721,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi/mot-de-passe"
+                  "raw": "http://localhost:8880/api/v1/moi/mot-de-passe",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "mot-de-passe"
+                  ]
                 },
                 "description": "Ferme toutes les sessions : se reconnecter ensuite. Réponses : 204 · 401 mot de passe actuel incorrect · 422.",
                 "body": {
@@ -591,7 +755,17 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi/mfa/activation"
+                  "raw": "http://localhost:8880/api/v1/moi/mfa/activation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "mfa",
+                    "activation"
+                  ]
                 },
                 "description": "Renvoie le secret et l'adresse otpauth:// à afficher en QR code. Réponse : 200 `{secret, uriOtpauth}`."
               },
@@ -621,7 +795,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi/mfa/confirmation"
+                  "raw": "http://localhost:8880/api/v1/moi/mfa/confirmation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "mfa",
+                    "confirmation"
+                  ]
                 },
                 "description": "Premier code de l'application. Réponse : 200 `{codesSecours: [10 codes]}`, affichés une seule fois.",
                 "body": {
@@ -646,7 +830,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/moi/mfa/desactivation"
+                  "raw": "http://localhost:8880/api/v1/moi/mfa/desactivation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "mfa",
+                    "desactivation"
+                  ]
                 },
                 "description": "Code de l'application ou code de secours. Réponses : 204 · 401 · 422 (obligatoire pour un administrateur).",
                 "body": {
@@ -671,7 +865,15 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/collaborations"
+                  "raw": "http://localhost:8880/api/v1/collaborations",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collaborations"
+                  ]
                 },
                 "description": "Bailleur. Réponse : 200 liste."
               }
@@ -687,7 +889,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/collaborations"
+                  "raw": "http://localhost:8880/api/v1/collaborations",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collaborations"
+                  ]
                 },
                 "description": "Bailleur, uniquement sur ses propres logements actifs. fonction : CONCIERGE, GESTIONNAIRE_DELEGUE ou AUTRE. Invitation valable 7 jours ; `jetonInvitation` est visible tant qu'elle n'est pas acceptée.\n\nRéponses : 201 · 404 logement inconnu ou d'un autre bailleur.",
                 "body": {
@@ -722,7 +932,18 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/collaborations/invitations/{{jeton_invitation}}/acceptation"
+                  "raw": "http://localhost:8880/api/v1/collaborations/invitations/{{jeton_invitation}}/acceptation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collaborations",
+                    "invitations",
+                    "{{jeton_invitation}}",
+                    "acceptation"
+                  ]
                 },
                 "description": "Appelé par la personne invitée, connectée. Le rôle collaborateur apparaît au prochain renouvellement des jetons. Réponses : 200 · 404 · 409 invitation expirée ou déjà utilisée."
               }
@@ -738,7 +959,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/collaborations/{{collaboration_id}}/logements"
+                  "raw": "http://localhost:8880/api/v1/collaborations/{{collaboration_id}}/logements",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collaborations",
+                    "{{collaboration_id}}",
+                    "logements"
+                  ]
                 },
                 "description": "Bailleur. Liste complète des logements confiés. Réponse : 200.",
                 "body": {
@@ -758,7 +989,16 @@
                 "method": "DELETE",
                 "header": [],
                 "url": {
-                  "raw": "{{url_utilisateurs}}/api/v1/collaborations/{{collaboration_id}}"
+                  "raw": "http://localhost:8880/api/v1/collaborations/{{collaboration_id}}",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "collaborations",
+                    "{{collaboration_id}}"
+                  ]
                 },
                 "description": "Bailleur. L'accès est retiré à tous les logements confiés. Réponse : 204."
               }
@@ -780,7 +1020,15 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements"
+                  "raw": "http://localhost:8880/api/v1/logements",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements"
+                  ]
                 },
                 "description": "Logements du bailleur et logements confiés au collaborateur (champ role). Réponse : 200."
               }
@@ -796,7 +1044,15 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements"
+                  "raw": "http://localhost:8880/api/v1/logements",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements"
+                  ]
                 },
                 "description": "type : STUDIO, APPARTEMENT, MAISON, CHAMBRE · periodicite : MENSUELLE, TRIMESTRIELLE, SEMESTRIELLE, ANNUELLE · jourEcheance : 1 à 31. Privé par défaut. Réponses : 201 · 400 · 422.",
                 "body": {
@@ -831,7 +1087,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}"
+                  ]
                 },
                 "description": "Bailleur ou collaborateur. Réponses : 200 · 404 (aussi si le logement n'est pas le vôtre)."
               }
@@ -847,7 +1112,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}"
+                  ]
                 },
                 "description": "Champs facultatifs ; estPublic réservé au bailleur. Réponse : 200.",
                 "body": {
@@ -867,7 +1141,16 @@
                 "method": "DELETE",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}"
+                  ]
                 },
                 "description": "Bailleur. Réponses : 204 · 409 s'il a déjà des factures ou des paiements (le désactiver) ou une location en cours."
               }
@@ -878,7 +1161,17 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/desactivation"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/desactivation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "desactivation"
+                  ]
                 },
                 "description": "Bailleur. Réponse : 200."
               }
@@ -889,7 +1182,17 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/reactivation"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/reactivation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "reactivation"
+                  ]
                 },
                 "description": "Bailleur. Réponse : 200."
               }
@@ -900,7 +1203,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/partage/{{jeton_partage}}"
+                  "raw": "http://localhost:8880/api/v1/logements/partage/{{jeton_partage}}",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "partage",
+                    "{{jeton_partage}}"
+                  ]
                 },
                 "description": "Public. Vue réduite du logement (sans données du bailleur). Réponses : 200 · 404.",
                 "auth": {
@@ -919,7 +1232,17 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/photos"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/photos",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "photos"
+                  ]
                 },
                 "description": "Champ `fichier` : JPG ou PNG, 5 Mo, 8 photos maximum. Réponses : 201 · 422.",
                 "body": {
@@ -954,7 +1277,18 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/photos/{{photo_id}}"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/photos/{{photo_id}}",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "photos",
+                    "{{photo_id}}"
+                  ]
                 },
                 "description": "Réponses : 200 image · 404."
               }
@@ -965,7 +1299,19 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/photos/{{photo_id}}/couverture"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/photos/{{photo_id}}/couverture",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "photos",
+                    "{{photo_id}}",
+                    "couverture"
+                  ]
                 },
                 "description": "Réponse : 204."
               }
@@ -976,7 +1322,18 @@
                 "method": "DELETE",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/photos/{{photo_id}}"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/photos/{{photo_id}}",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "photos",
+                    "{{photo_id}}"
+                  ]
                 },
                 "description": "Réponse : 204."
               }
@@ -997,7 +1354,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/locations"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/locations",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "locations"
+                  ]
                 },
                 "description": "contactLocataire : téléphone ou e-mail d'un utilisateur GILO. Réponses : 201 · 404 contact inconnu · 409 locataire déjà actif.",
                 "body": {
@@ -1036,7 +1403,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/locations"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/locations",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "locations"
+                  ]
                 },
                 "description": "Sans compte GILO : le bailleur encaisse pour lui. Réponse : 201.",
                 "body": {
@@ -1070,7 +1447,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/logements/{{logement_id}}/locations"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/locations",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "locations"
+                  ]
                 },
                 "description": "Bailleur ou collaborateur. Réponse : 200."
               }
@@ -1086,7 +1473,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/locations/{{location_id}}/fin"
+                  "raw": "http://localhost:8880/api/v1/locations/{{location_id}}/fin",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "locations",
+                    "{{location_id}}",
+                    "fin"
+                  ]
                 },
                 "description": "Par le locataire ou un gestionnaire. date facultative (aujourd'hui par défaut). Les factures futures non payées sont annulées. Réponse : 200.",
                 "body": {
@@ -1106,7 +1503,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_logements}}/api/v1/moi/locations"
+                  "raw": "http://localhost:8880/api/v1/moi/locations",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "locations"
+                  ]
                 },
                 "description": "Réponse : 200."
               }
@@ -1128,7 +1534,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/factures"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/factures",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "factures"
+                  ]
                 },
                 "description": "Bailleur ou collaborateur. Statuts : EMISE, PARTIELLEMENT_PAYEE, EN_RETARD, PAYEE, ANNULEE. Réponse : 200."
               },
@@ -1150,7 +1566,18 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/factures/emission"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/factures/emission",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "factures",
+                    "emission"
+                  ]
                 },
                 "description": "Émission manuelle des périodes dont la date d'émission (J-7 par défaut) est atteinte. Réponses : 201 liste · 422 rien à émettre."
               },
@@ -1172,7 +1599,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/factures/{{facture_id}}"
+                  "raw": "http://localhost:8880/api/v1/factures/{{facture_id}}",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "factures",
+                    "{{facture_id}}"
+                  ]
                 },
                 "description": "Gestionnaire ou locataire de la location. Réponse : 200."
               }
@@ -1188,7 +1624,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/factures/{{facture_id}}/annulation"
+                  "raw": "http://localhost:8880/api/v1/factures/{{facture_id}}/annulation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "factures",
+                    "{{facture_id}}",
+                    "annulation"
+                  ]
                 },
                 "description": "Réponses : 200 · 409 si un paiement y est imputé.",
                 "body": {
@@ -1208,7 +1654,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/factures/{{facture_id}}/pdf"
+                  "raw": "http://localhost:8880/api/v1/factures/{{facture_id}}/pdf",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "factures",
+                    "{{facture_id}}",
+                    "pdf"
+                  ]
                 },
                 "description": "Réponse : 200 application/pdf."
               }
@@ -1219,7 +1675,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/factures/{{facture_id}}/quittance"
+                  "raw": "http://localhost:8880/api/v1/factures/{{facture_id}}/quittance",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "factures",
+                    "{{facture_id}}",
+                    "quittance"
+                  ]
                 },
                 "description": "Réponses : 200 application/pdf · 422 tant que la facture n'est pas soldée."
               }
@@ -1240,7 +1706,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/paiements"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/paiements",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "paiements"
+                  ]
                 },
                 "description": "Total, partiel ou d'avance. moyen : ESPECES, MOBILE_MONEY, VIREMENT. Imputé sur les factures choisies (facultatif), puis la plus ancienne ; l'excédent crée les factures suivantes. nomPayeur obligatoire sans locataire associé.\n\nRéponses : 201 paiement et affectations · 404 · 422.",
                 "body": {
@@ -1274,7 +1750,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/paiements"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/paiements",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "paiements"
+                  ]
                 },
                 "description": "Bailleur ou collaborateur. Réponse : 200."
               }
@@ -1290,7 +1776,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/paiements/{{paiement_id}}/annulation"
+                  "raw": "http://localhost:8880/api/v1/paiements/{{paiement_id}}/annulation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "paiements",
+                    "{{paiement_id}}",
+                    "annulation"
+                  ]
                 },
                 "description": "Les montants sont retirés des factures. Réponses : 200 · 409 déjà annulé.",
                 "body": {
@@ -1310,7 +1806,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/paiements/{{paiement_id}}/recu"
+                  "raw": "http://localhost:8880/api/v1/paiements/{{paiement_id}}/recu",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "paiements",
+                    "{{paiement_id}}",
+                    "recu"
+                  ]
                 },
                 "description": "Gestionnaire ou locataire. Réponse : 200 application/pdf."
               }
@@ -1326,7 +1832,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/parametres-facturation"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/parametres-facturation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "parametres-facturation"
+                  ]
                 },
                 "description": "Réponse : 200."
               }
@@ -1342,7 +1858,17 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/logements/{{logement_id}}/parametres-facturation"
+                  "raw": "http://localhost:8880/api/v1/logements/{{logement_id}}/parametres-facturation",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "logements",
+                    "{{logement_id}}",
+                    "parametres-facturation"
+                  ]
                 },
                 "description": "Bailleur uniquement. Réponses : 200 · 403 collaborateur.",
                 "body": {
@@ -1367,7 +1893,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/moi/factures"
+                  "raw": "http://localhost:8880/api/v1/moi/factures",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "factures"
+                  ]
                 },
                 "description": "Uniquement les factures de ses propres locations. Réponse : 200."
               }
@@ -1378,7 +1913,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_facturation}}/api/v1/moi/paiements"
+                  "raw": "http://localhost:8880/api/v1/moi/paiements",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "paiements"
+                  ]
                 },
                 "description": "Uniquement les paiements de ses propres locations. Réponse : 200."
               }
@@ -1400,7 +1944,16 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_notifications}}/api/v1/moi/notifications"
+                  "raw": "http://localhost:8880/api/v1/moi/notifications",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "notifications"
+                  ]
                 },
                 "description": "100 dernières notifications. Réponse : 200."
               },
@@ -1422,7 +1975,17 @@
                 "method": "GET",
                 "header": [],
                 "url": {
-                  "raw": "{{url_notifications}}/api/v1/moi/notifications/non-lues"
+                  "raw": "http://localhost:8880/api/v1/moi/notifications/non-lues",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "notifications",
+                    "non-lues"
+                  ]
                 },
                 "description": "Réponse : 200 `{nombre}`."
               }
@@ -1433,7 +1996,18 @@
                 "method": "POST",
                 "header": [],
                 "url": {
-                  "raw": "{{url_notifications}}/api/v1/moi/notifications/{{notification_id}}/lue"
+                  "raw": "http://localhost:8880/api/v1/moi/notifications/{{notification_id}}/lue",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "notifications",
+                    "{{notification_id}}",
+                    "lue"
+                  ]
                 },
                 "description": "Réponses : 204 · 404."
               }
@@ -1449,7 +2023,16 @@
                   }
                 ],
                 "url": {
-                  "raw": "{{url_notifications}}/api/v1/moi/appareils"
+                  "raw": "http://localhost:8880/api/v1/moi/appareils",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "appareils"
+                  ]
                 },
                 "description": "Jeton FCM du téléphone. plateforme : ANDROID, IOS ou WEB. Réponse : 204.",
                 "body": {
@@ -1469,7 +2052,17 @@
                 "method": "DELETE",
                 "header": [],
                 "url": {
-                  "raw": "{{url_notifications}}/api/v1/moi/appareils/jeton-fcm-du-telephone"
+                  "raw": "http://localhost:8880/api/v1/moi/appareils/jeton-fcm-du-telephone",
+                  "host": [
+                    "http://localhost:8880"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "moi",
+                    "appareils",
+                    "jeton-fcm-du-telephone"
+                  ]
                 },
                 "description": "Réponse : 204."
               }
@@ -1482,28 +2075,28 @@
   ],
   "variable": [
     {
-      "key": "base_url",
-      "value": "http://localhost:8080",
+      "key": "passerelle",
+      "value": "http://localhost:8880",
       "type": "string"
     },
     {
       "key": "url_utilisateurs",
-      "value": "{{base_url}}",
+      "value": "http://localhost:8881",
       "type": "string"
     },
     {
       "key": "url_logements",
-      "value": "{{base_url}}",
+      "value": "http://localhost:8882",
       "type": "string"
     },
     {
       "key": "url_facturation",
-      "value": "{{base_url}}",
+      "value": "http://localhost:8883",
       "type": "string"
     },
     {
       "key": "url_notifications",
-      "value": "{{base_url}}",
+      "value": "http://localhost:8884",
       "type": "string"
     },
     {
