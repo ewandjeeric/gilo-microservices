@@ -180,7 +180,7 @@ public class LogementService {
             throw new UncheckedIOException(e);
         }
         String ext = Images.verifier(fichier, contenu);
-        String chemin = stockage.enregistrer("logements/" + logementId, UUID.randomUUID() + "." + ext, contenu);
+        String chemin = stockage.enregistrer("logements", UUID.randomUUID() + "." + ext, contenu);
         return photos.save(new PhotoLogement(logementId, chemin, (int) nombre));
     }
 
