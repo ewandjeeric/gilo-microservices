@@ -23,6 +23,26 @@
           "name": "Authentification (public)",
           "item": [
             {
+              "name": "Pays (liste pour l'inscription)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{url_utilisateurs}}/api/v1/auth/pays?langue=fr",
+                  "query": [
+                    {
+                      "key": "langue",
+                      "value": "fr"
+                    }
+                  ]
+                },
+                "description": "Liste des pays proposés à l'inscription : code ISO, nom (fr ou en) et indicatif téléphonique.",
+                "auth": {
+                  "type": "noauth"
+                }
+              }
+            },
+            {
               "name": "Inscription",
               "request": {
                 "method": "POST",
@@ -41,7 +61,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"telephone\": \"690112233\",\n  \"email\": \"eric@exemple.cm\",\n  \"motDePasse\": \"Gilo2026!\",\n  \"prenom\": \"Eric\",\n  \"nom\": \"Ewandje\",\n  \"langue\": \"fr\",\n  \"consentement\": true,\n  \"canal\": \"EMAIL\"\n}",
+                  "raw": "{\n  \"telephone\": \"690112233\",\n  \"pays\": \"CM\",\n  \"email\": \"eric@exemple.cm\",\n  \"motDePasse\": \"Gilo2026!\",\n  \"prenom\": \"Eric\",\n  \"nom\": \"Ewandje\",\n  \"langue\": \"fr\",\n  \"consentement\": true,\n  \"canal\": \"EMAIL\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

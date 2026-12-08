@@ -84,7 +84,8 @@ facturation). La classe principale est dans le package `com.gilo` pour inclure `
 
 ## Authentification
 
-- `POST /api/v1/auth/inscription` (champ facultatif `canal` : `EMAIL` ou `SMS` pour le code) puis `/verification` (le compte est activé et connecté), `/connexion`,
+- `GET /api/v1/auth/pays?langue=fr` : pays proposés à l'inscription (code ISO, nom, indicatif).
+- `POST /api/v1/auth/inscription` (champ `pays`, code ISO à 2 lettres, `CM` par défaut, qui donne l'indicatif du numéro saisi ; champ facultatif `canal` : `EMAIL` ou `SMS` pour le code) puis `/verification` (le compte est activé et connecté), `/connexion`,
   `/jetons/renouvellement`, `/deconnexion`, `/mot-de-passe/oubli`, `/mot-de-passe/reinitialisation`,
   `/mfa/verification` ; `GET /.well-known/jwks.json`.
 - Compte connecté : `/api/v1/moi`, `/moi/photo`, `/moi/contact`, `/moi/mot-de-passe`, `/moi/mfa/activation`,
