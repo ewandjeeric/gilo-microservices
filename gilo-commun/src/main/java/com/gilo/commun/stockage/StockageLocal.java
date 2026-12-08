@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Clock;
-import java.time.LocalDate;
+import java.nio.file.FileAlreadyExistsException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -20,6 +22,9 @@ import com.gilo.commun.erreur.RessourceIntrouvableException;
 @ConditionalOnProperty("gilo.stockage.racine")
 class StockageLocal implements StockageFichiers {
 
+    /** Nom des fichiers : date et heure du chargement, à la milliseconde (fuseau de GILO). */
+    private static final DateTimeFormatter HORODATAGE = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS");
+
     private final Path racine;
     private final Clock horloge;
 
@@ -30,22 +35,28 @@ class StockageLocal implements StockageFichiers {
     }
 
     /**
-     * Range le fichier dans catégorie/année/mois/jour (date du jour dans le fuseau de GILO), par
-     * exemple logements/2026/12/08/3f2c….jpg. Le chemin renvoyé est enregistré en base : les
-     * fichiers déjà stockés ailleurs restent lisibles.
+     * Range le fichier dans le répertoire de l'objet (un par logement, un par profil), sous un nom
+     * horodaté : logements/3f2c…/20261208-144512-123.jpg. Si deux fichiers arrivent dans la même
+     * milliseconde, le second reçoit un suffixe (-1, -2…) : aucun fichier n'est jamais écrasé.
+     * Le chemin renvoyé est enregistré en base : les fichiers déjà stockés ailleurs restent lisibles.
      */
     @Override
-    public String enregistrer(String categorie, String nomFichier, byte[] contenu) {
-        LocalDate jour = LocalDate.now(horloge);
-        Path cible = resoudre(String.format("%s/%04d/%02d/%02d/%s", categorie, jour.getYear(),
-                jour.getMonthValue(), jour.getDayOfMonth(), nomFichier));
-        try {
-            Files.createDirectories(cible.getParent());
-            Files.write(cible, contenu, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Écriture impossible : " + cible, e);
+    public String enregistrer(String dossier, String extension, byte[] contenu) {
+        String base = dossier + "/" + LocalDateTime.now(horloge).format(HORODATAGE);
+        String suffixe = extension == null || extension.isBlank() ? "" : "." + extension;
+        for (int n = 0; n < 100; n++) {
+            Path cible = resoudre(base + (n == 0 ? "" : "-" + n) + suffixe);
+            try {
+                Files.createDirectories(cible.getParent());
+                Files.write(cible, contenu, StandardOpenOption.CREATE_NEW);
+                return racine.relativize(cible).toString().replace('\\', '/');
+            } catch (FileAlreadyExistsException e) {
+                // même milliseconde : on essaie le suffixe suivant
+            } catch (IOException e) {
+                throw new UncheckedIOException("Écriture impossible : " + cible, e);
+            }
         }
-        return racine.relativize(cible).toString().replace('\\', '/');
+        throw new IllegalStateException("Impossible de nommer le fichier dans " + dossier);
     }
 
     @Override
