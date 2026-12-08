@@ -5,6 +5,8 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.Clock;
+import java.time.LocalDate;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -19,15 +21,24 @@ import com.gilo.commun.erreur.RessourceIntrouvableException;
 class StockageLocal implements StockageFichiers {
 
     private final Path racine;
+    private final Clock horloge;
 
-    StockageLocal(@Value("${gilo.stockage.racine}") String racine) throws IOException {
+    StockageLocal(@Value("${gilo.stockage.racine}") String racine, Clock horloge) throws IOException {
         this.racine = Path.of(racine).toAbsolutePath().normalize();
+        this.horloge = horloge;
         Files.createDirectories(this.racine);
     }
 
+    /**
+     * Range le fichier dans catégorie/année/mois/jour (date du jour dans le fuseau de GILO), par
+     * exemple logements/2026/12/08/3f2c….jpg. Le chemin renvoyé est enregistré en base : les
+     * fichiers déjà stockés ailleurs restent lisibles.
+     */
     @Override
-    public String enregistrer(String dossier, String nomFichier, byte[] contenu) {
-        Path cible = resoudre(dossier + "/" + nomFichier);
+    public String enregistrer(String categorie, String nomFichier, byte[] contenu) {
+        LocalDate jour = LocalDate.now(horloge);
+        Path cible = resoudre(String.format("%s/%04d/%02d/%02d/%s", categorie, jour.getYear(),
+                jour.getMonthValue(), jour.getDayOfMonth(), nomFichier));
         try {
             Files.createDirectories(cible.getParent());
             Files.write(cible, contenu, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
