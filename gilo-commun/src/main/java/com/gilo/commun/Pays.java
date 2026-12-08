@@ -177,8 +177,13 @@ public final class Pays {
         Locale locale = Locale.forLanguageTag(langue == null || langue.isBlank() ? "fr" : langue);
         Collator tri = Collator.getInstance(locale);
         return INDICATIFS.entrySet().stream()
-                .map(e -> new Entree(e.getKey(), Locale.of("", e.getKey()).getDisplayCountry(locale), e.getValue()))
+                .map(e -> new Entree(e.getKey(), nomDuPays(e.getKey(), locale), e.getValue()))
                 .sorted(Comparator.comparing(Entree::nom, tri))
                 .toList();
+    }
+
+    /** Nom du pays dans la langue demandée (Locale.Builder : compatible Java 17). */
+    private static String nomDuPays(String code, Locale langue) {
+        return new Locale.Builder().setRegion(code).build().getDisplayCountry(langue);
     }
 }
