@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.gilo.commun.Contacts;
+import com.gilo.commun.Pays;
 import com.gilo.commun.erreur.AuthentificationRefuseeException;
 import com.gilo.commun.erreur.ConflitException;
 import com.gilo.commun.erreur.RegleMetierException;
@@ -34,8 +35,9 @@ public class InscriptionService {
     /** Canal d'envoi du code de vérification. */
     public enum Canal { SMS, EMAIL }
 
+    /** {@code pays} : code ISO 3166-1 alpha-2 (ex. CM) qui donne l'indicatif du téléphone ; vide = CM. */
     public record Demande(String telephone, String email, String motDePasse, String prenom, String nom,
-                          String langue, boolean consentement, Canal canal) {
+                          String langue, boolean consentement, Canal canal, String pays) {
     }
 
     private final UtilisateurRepository utilisateurs;
@@ -66,8 +68,16 @@ public class InscriptionService {
         if (!d.consentement()) {
             throw new RegleMetierException("L'acceptation des conditions d'utilisation est obligatoire");
         }
-        String telephone = vide(d.telephone()) ? null : Contacts.normaliserTelephone(d.telephone());
-        String email = vide(d.email()) ? null : Contacts.normaliserEmail(d.email());
+        String pays;
+        String telephone;
+        String email;
+        try {
+            pays = Pays.normaliser(d.pays());
+            telephone = vide(d.telephone()) ? null : Contacts.normaliserTelephone(d.telephone(), pays);
+            email = vide(d.email()) ? null : Contacts.normaliserEmail(d.email());
+        } catch (IllegalArgumentException e) {
+            throw new RegleMetierException(e.getMessage());
+        }
         if (telephone == null && email == null) {
             throw new RegleMetierException("Indiquez un numéro de téléphone ou une adresse e-mail");
         }
@@ -77,7 +87,7 @@ public class InscriptionService {
 
         Instant maintenant = Instant.now(horloge);
         Utilisateur u = utilisateurs.save(new Utilisateur(d.prenom(), d.nom(), telephone, email,
-                encodeur.encode(d.motDePasse()), d.langue(), maintenant, maintenant));
+                encodeur.encode(d.motDePasse()), d.langue(), pays, maintenant, maintenant));
         return codes.envoyer(CodeVerification.Type.INSCRIPTION, u.getId(), destination(d.canal(), telephone, email),
                 u.getLangue()).getId();
     }

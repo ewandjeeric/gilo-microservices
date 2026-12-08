@@ -1,5 +1,6 @@
 package com.gilo.utilisateurs.web;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -12,12 +13,15 @@ import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.gilo.commun.Pays;
 import com.gilo.utilisateurs.service.ConnexionService;
 import com.gilo.utilisateurs.service.InscriptionService;
 import com.gilo.utilisateurs.service.JetonsService;
@@ -33,7 +37,8 @@ class AuthController {
                        @NotBlank @Size(max = 128) String motDePasse, @NotBlank @Size(max = 80) String prenom,
                        @NotBlank @Size(max = 80) String nom, @Pattern(regexp = "fr|en") String langue,
                        @AssertTrue(message = "L'acceptation des conditions est obligatoire") boolean consentement,
-                       InscriptionService.Canal canal) {
+                       InscriptionService.Canal canal,
+                       @Pattern(regexp = "[A-Za-z]{2}", message = "Code pays ISO à 2 lettres attendu (ex. CM)") String pays) {
     }
 
     record Verification(@NotNull UUID inscriptionId, @NotBlank String code, @Size(max = 80) String appareil) {
@@ -83,7 +88,13 @@ class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     Map<String, UUID> inscrire(@Valid @RequestBody Inscription i) {
         return Map.of("inscriptionId", inscription.inscrire(new InscriptionService.Demande(i.telephone(), i.email(),
-                i.motDePasse(), i.prenom(), i.nom(), i.langue(), i.consentement(), i.canal())));
+                i.motDePasse(), i.prenom(), i.nom(), i.langue(), i.consentement(), i.canal(), i.pays())));
+    }
+
+    /** Pays proposés à l'inscription (code ISO, nom, indicatif), triés par nom dans la langue demandée. */
+    @GetMapping("/pays")
+    List<Pays.Entree> pays(@RequestParam(defaultValue = "fr") String langue) {
+        return Pays.liste(langue);
     }
 
     /** Le compte est activé et une session est ouverte : l'utilisateur est connecté. */

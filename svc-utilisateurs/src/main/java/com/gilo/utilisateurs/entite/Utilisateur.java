@@ -54,6 +54,10 @@ public class Utilisateur {
     @Column(nullable = false)
     private String langue = "fr";
 
+    /** Pays choisi à l'inscription (ISO 3166-1 alpha-2), qui donne l'indicatif du téléphone. */
+    @Column(nullable = false, length = 2)
+    private String pays = "CM";
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Theme theme = Theme.CLAIR;
@@ -91,7 +95,7 @@ public class Utilisateur {
     }
 
     public Utilisateur(String prenom, String nom, String telephone, String email, String motDePasseHache,
-                       String langue, Instant consentementLe, Instant creeLe) {
+                       String langue, String pays, Instant consentementLe, Instant creeLe) {
         this.id = UUID.randomUUID();
         this.prenom = prenom;
         this.nom = nom;
@@ -99,6 +103,7 @@ public class Utilisateur {
         this.email = email;
         this.motDePasseHache = motDePasseHache;
         this.langue = langue == null ? "fr" : langue;
+        this.pays = pays == null ? "CM" : pays;
         this.consentementLe = consentementLe;
         this.motDePasseModifieLe = creeLe;
         this.creeLe = creeLe;
@@ -182,6 +187,7 @@ public class Utilisateur {
     public String getVille() { return ville; }
     public String getQuartier() { return quartier; }
     public String getLangue() { return langue; }
+    public String getPays() { return pays; }
     public Theme getTheme() { return theme; }
     public String getPhotoChemin() { return photoChemin; }
     public Statut getStatut() { return statut; }

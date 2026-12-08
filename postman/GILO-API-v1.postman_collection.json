@@ -80,7 +80,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"telephone\": \"699000000\",\n  \"motDePasse\": \"Gilo2026!\",\n  \"prenom\": \"Test\",\n  \"nom\": \"Refus\",\n  \"consentement\": false\n}",
+              "raw": "{\n  \"telephone\": \"699000000\",\n  \"pays\": \"CM\",\n  \"motDePasse\": \"Gilo2026!\",\n  \"prenom\": \"Test\",\n  \"nom\": \"Refus\",\n  \"consentement\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -119,7 +119,7 @@
             "description": "Crée le compte en attente et envoie un code par SMS (événement CodeVerificationDemande). En développement, le code apparaît dans les journaux : `docker compose logs svc-notifications | grep \"Code GILO\"`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"telephone\": \"{{tel_bailleur}}\",\n  \"email\": \"{{email_bailleur}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"prenom\": \"Eric\",\n  \"nom\": \"Ewandje\",\n  \"langue\": \"fr\",\n  \"consentement\": true\n}",
+              "raw": "{\n  \"telephone\": \"{{tel_bailleur}}\",\n  \"pays\": \"CM\",\n  \"email\": \"{{email_bailleur}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"prenom\": \"Eric\",\n  \"nom\": \"Ewandje\",\n  \"langue\": \"fr\",\n  \"consentement\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -212,7 +212,7 @@
             "description": "Crée le compte en attente et envoie un code par SMS (événement CodeVerificationDemande). En développement, le code apparaît dans les journaux : `docker compose logs svc-notifications | grep \"Code GILO\"`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"telephone\": \"{{tel_locataire}}\",\n  \"email\": \"{{email_locataire}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"prenom\": \"Aline\",\n  \"nom\": \"Ngo\",\n  \"langue\": \"fr\",\n  \"consentement\": true\n}",
+              "raw": "{\n  \"telephone\": \"{{tel_locataire}}\",\n  \"pays\": \"CM\",\n  \"email\": \"{{email_locataire}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"prenom\": \"Aline\",\n  \"nom\": \"Ngo\",\n  \"langue\": \"fr\",\n  \"consentement\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -305,7 +305,7 @@
             "description": "Crée le compte en attente et envoie un code par SMS (événement CodeVerificationDemande). En développement, le code apparaît dans les journaux : `docker compose logs svc-notifications | grep \"Code GILO\"`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"telephone\": \"{{tel_collaborateur}}\",\n  \"email\": \"{{email_collaborateur}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"prenom\": \"Paul\",\n  \"nom\": \"Mbarga\",\n  \"langue\": \"fr\",\n  \"consentement\": true\n}",
+              "raw": "{\n  \"telephone\": \"{{tel_collaborateur}}\",\n  \"pays\": \"CM\",\n  \"email\": \"{{email_collaborateur}}\",\n  \"motDePasse\": \"{{mot_de_passe}}\",\n  \"prenom\": \"Paul\",\n  \"nom\": \"Mbarga\",\n  \"langue\": \"fr\",\n  \"consentement\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -38,11 +38,11 @@ import com.gilo.utilisateurs.service.ProfilService;
 class ProfilController {
 
     record ProfilVue(UUID id, String prenom, String nom, String telephone, String email, String ville,
-                     String quartier, String langue, Utilisateur.Theme theme, boolean photo, Set<String> roles,
+                     String quartier, String langue, String pays, Utilisateur.Theme theme, boolean photo, Set<String> roles,
                      boolean mfaActive, Instant creeLe) {
         static ProfilVue de(Utilisateur u) {
             return new ProfilVue(u.getId(), u.getPrenom(), u.getNom(), u.getTelephone(), u.getEmail(), u.getVille(),
-                    u.getQuartier(), u.getLangue(), u.getTheme(), u.getPhotoChemin() != null, u.getRoles(),
+                    u.getQuartier(), u.getLangue(), u.getPays(), u.getTheme(), u.getPhotoChemin() != null, u.getRoles(),
                     u.isMfaActive(), u.getCreeLe());
         }
     }
