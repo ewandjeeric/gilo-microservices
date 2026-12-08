@@ -73,7 +73,7 @@ public class ProfilService {
         }
         String ext = Images.verifier(fichier, contenu);
         String ancien = u.getPhotoChemin();
-        u.changerPhoto(stockage.enregistrer("profils", UUID.randomUUID() + "." + ext, contenu));
+        u.changerPhoto(stockage.enregistrer("profils/" + id, ext, contenu));
         if (ancien != null) {
             stockage.supprimer(ancien);
         }

@@ -9,12 +9,13 @@ import org.springframework.core.io.Resource;
 public interface StockageFichiers {
 
     /**
-     * Enregistre le contenu dans un répertoire horodaté (catégorie/année/mois/jour, ex.
-     * logements/2026/12/08/…) et renvoie son chemin relatif, à conserver en base.
+     * Enregistre le contenu dans le répertoire donné, sous un nom horodaté
+     * (ex. logements/3f2c…/20261208-144512-123.jpg), et renvoie son chemin relatif, à conserver en base.
      *
-     * @param categorie premier niveau de classement, ex. « logements » ou « profils »
+     * @param dossier   répertoire propre à l'objet, ex. « logements/{id} » ou « profils/{id} »
+     * @param extension extension sans le point, ex. « jpg »
      */
-    String enregistrer(String categorie, String nomFichier, byte[] contenu);
+    String enregistrer(String dossier, String extension, byte[] contenu);
 
     Resource lire(String chemin);
 
