@@ -133,8 +133,10 @@ public class PaiementService {
         long reste = factures.ouvertesPourMiseAJour(logementId, OUVERTES).stream().mapToLong(Facture::resteAPayer).sum();
         journal.tracer(utilisateurId, "ENREGISTREMENT_PAIEMENT", "paiement:" + p.getId(),
                 s.montant() + " FCFA, reçu " + p.getNumeroRecu());
+        // Publié pour tout moyen de paiement ; l'occupant sans compte est prévenu par SMS via son téléphone
+        String telephonePayeur = location != null && location.locataireId() == null ? location.telephoneOccupant() : null;
         evenements.publier(new PaiementEnregistre(p.getId(), logementId, p.getLocataireId(), p.getMontant(),
-                reste, partiel, p.getNumeroRecu()));
+                reste, partiel, p.getNumeroRecu(), p.getMoyen().name(), utilisateurId, payeur, telephonePayeur));
         return p;
     }
 

@@ -75,14 +75,42 @@ class EcouteurEvenements {
 
     @EcouteEvenement
     void paiement(PaiementEnregistre e) {
+        String lien = "paiement:" + e.paiementId();
+        String[] moyen = moyen(e.moyen());
         String reste = e.resteAPayer() > 0 ? " Reste à payer : " + fcfa(e.resteAPayer()) + "." : " Vous êtes à jour.";
         String remaining = e.resteAPayer() > 0 ? " Remaining balance: " + fcfa(e.resteAPayer()) + "." : " You are up to date.";
-        var m = message("Paiement reçu", "Paiement de " + fcfa(e.montant()) + " enregistré (reçu " + e.numeroRecu() + ")." + reste,
-                "Payment received", "Payment of " + fcfa(e.montant()) + " recorded (receipt " + e.numeroRecu() + ")." + remaining);
-        notifications.notifierUtilisateur(e.locataireId(), "PAIEMENT_ENREGISTRE", m, "paiement:" + e.paiementId(), Portee.APPLICATION_ET_PUSH);
-        // Gestionnaires : simple trace dans le centre de notifications (l'un d'eux a saisi le paiement)
-        logements.gestionnaires(e.logementId()).forEach(id ->
-                notifications.notifierUtilisateur(id, "PAIEMENT_ENREGISTRE", m, "paiement:" + e.paiementId(), Portee.APPLICATION));
+        var m = message("Paiement reçu", "Paiement de " + fcfa(e.montant()) + moyen[0] + " enregistré (reçu " + e.numeroRecu() + ")." + reste,
+                "Payment received", "Payment of " + fcfa(e.montant()) + moyen[1] + " recorded (receipt " + e.numeroRecu() + ")." + remaining);
+        // Locataire : application et push s'il a un compte, sinon SMS à l'occupant (quel que soit le moyen de paiement)
+        if (e.locataireId() != null) {
+            notifications.notifierUtilisateur(e.locataireId(), "PAIEMENT_ENREGISTRE", m, lien, Portee.APPLICATION_ET_PUSH);
+        } else if (e.telephonePayeur() != null && !e.telephonePayeur().isBlank()) {
+            notifications.notifierContact(e.telephonePayeur(), false, "PAIEMENT_ENREGISTRE", m.rendre("fr"), false);
+        }
+        // Gestionnaires (bailleur et collaborateurs) : push pour être prévenus de chaque paiement ; celui qui l'a
+        // saisi n'en reçoit qu'une trace dans le centre de notifications.
+        var l = logements.logement(e.logementId());
+        String payeur = e.nomPayeur() == null || e.nomPayeur().isBlank() ? "" : " de " + e.nomPayeur();
+        String payer = e.nomPayeur() == null || e.nomPayeur().isBlank() ? "" : " from " + e.nomPayeur();
+        var g = message("Paiement reçu – " + l.nom(),
+                fcfa(e.montant()) + moyen[0] + payeur + " (reçu " + e.numeroRecu() + ")." + (e.resteAPayer() > 0
+                        ? " Reste dû sur le logement : " + fcfa(e.resteAPayer()) + "." : " Le logement est à jour."),
+                "Payment received – " + l.nom(),
+                fcfa(e.montant()) + moyen[1] + payer + " (receipt " + e.numeroRecu() + ")." + (e.resteAPayer() > 0
+                        ? " Balance due on the property: " + fcfa(e.resteAPayer()) + "." : " The property is up to date."));
+        logements.gestionnaires(e.logementId()).stream().filter(id -> !id.equals(e.locataireId())).forEach(id ->
+                notifications.notifierUtilisateur(id, "PAIEMENT_ENREGISTRE", g, lien,
+                        id.equals(e.enregistrePar()) ? Portee.APPLICATION : Portee.APPLICATION_ET_PUSH));
+    }
+
+    /** Moyen de paiement dans la phrase (français, anglais) ; vide si inconnu (événement d'une ancienne version). */
+    private static String[] moyen(String moyen) {
+        return switch (moyen == null ? "" : moyen) {
+            case "ESPECES" -> new String[] {" en espèces", " in cash"};
+            case "MOBILE_MONEY" -> new String[] {" par Mobile Money", " by Mobile Money"};
+            case "VIREMENT" -> new String[] {" par virement", " by bank transfer"};
+            default -> new String[] {"", ""};
+        };
     }
 
     @EcouteEvenement
