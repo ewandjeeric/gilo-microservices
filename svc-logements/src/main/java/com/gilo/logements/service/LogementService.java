@@ -227,6 +227,13 @@ public class LogementService {
         return stockage.lire(photo(logementId, photoId).getChemin());
     }
 
+    /** Lecture d'une photo par le porteur du lien de partage (route publique, sans compte). */
+    @Transactional(readOnly = true)
+    public Resource lirePhotoPartagee(String jeton, UUID photoId) {
+        Logement l = parJetonDePartage(jeton);
+        return stockage.lire(photo(l.getId(), photoId).getChemin());
+    }
+
     private PhotoLogement photo(UUID logementId, UUID photoId) {
         return photos.findById(photoId).filter(p -> p.getLogementId().equals(logementId))
                 .orElseThrow(() -> new RessourceIntrouvableException("Photo introuvable"));

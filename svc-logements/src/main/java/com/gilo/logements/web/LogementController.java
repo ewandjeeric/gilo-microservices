@@ -132,6 +132,12 @@ class LogementController {
                 logements.photos(l.getId()).stream().map(PhotoVue::de).toList());
     }
 
+    /** Photo d'un logement ouvert par lien de partage (route publique, comme la fiche). */
+    @GetMapping("/partage/{jeton}/photos/{photoId}")
+    ResponseEntity<Resource> lirePhotoPartagee(@PathVariable String jeton, @PathVariable UUID photoId) {
+        return image(logements.lirePhotoPartagee(jeton, photoId));
+    }
+
     // ---------- Photos ----------
 
     @PostMapping(path = "/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -142,7 +148,10 @@ class LogementController {
 
     @GetMapping("/{id}/photos/{photoId}")
     ResponseEntity<Resource> lirePhoto(@PathVariable UUID id, @PathVariable UUID photoId) {
-        Resource r = logements.lirePhoto(id, photoId, Identite.idCourant());
+        return image(logements.lirePhoto(id, photoId, Identite.idCourant()));
+    }
+
+    private static ResponseEntity<Resource> image(Resource r) {
         String nom = r.getFilename() == null ? "" : r.getFilename();
         return ResponseEntity.ok().contentType(nom.endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG).body(r);
     }
