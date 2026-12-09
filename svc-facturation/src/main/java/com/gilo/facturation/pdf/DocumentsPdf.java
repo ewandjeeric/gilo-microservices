@@ -49,6 +49,7 @@ public class DocumentsPdf {
     public byte[] facture(String numero, LocalDate emission, LocalDate echeance, Partie bailleur, Partie locataire,
                           String logement, String periode, long montantDu, long montantPaye, String statut) {
         return document("FACTURE", numero, bailleur, locataire, logement, doc -> {
+            doc.add(paire("Période", periode));
             doc.add(paire("Date d'émission", DATE.format(emission)));
             doc.add(paire("Date d'échéance", DATE.format(echeance)));
             doc.add(paire("Statut", statut));
