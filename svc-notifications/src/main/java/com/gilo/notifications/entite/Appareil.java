@@ -28,7 +28,8 @@ public class Appareil {
     @Column(nullable = false)
     private String plateforme;
 
-    @Column(nullable = false)
+    /** Nom explicite : la convention de nommage donnerait « misajour_le » (pas de _ avant le « A » isolé). */
+    @Column(name = "mis_a_jour_le", nullable = false)
     private Instant misAJourLe;
 
     protected Appareil() {
