@@ -22,6 +22,11 @@ public final class Identite {
         return UUID.fromString(jeton().getSubject());
     }
 
+    /** Vrai si la requête porte un jeton d'accès valide (utile sur les routes publiques). */
+    public static boolean estConnecte() {
+        return SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken;
+    }
+
     public static boolean aLeRole(String role) {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
         return a != null && a.getAuthorities().stream()
