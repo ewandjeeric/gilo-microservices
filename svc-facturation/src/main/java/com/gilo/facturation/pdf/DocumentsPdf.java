@@ -13,11 +13,15 @@ import org.springframework.stereotype.Component;
 import com.lowagie.text.Document;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
+import com.lowagie.text.Image;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
+import com.lowagie.text.Rectangle;
+import com.lowagie.text.pdf.PdfContentByte;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
+import com.lowagie.text.pdf.PdfTemplate;
 import com.lowagie.text.pdf.PdfWriter;
 
 /**
@@ -33,7 +37,9 @@ public class DocumentsPdf {
     public record Ligne(String libelle, long montant) {
     }
 
-    private static final Color VERT = new Color(0x0F, 0x6E, 0x56);
+    /** Couleurs de la charte GILO : bleu du logo et accent orange. */
+    private static final Color VERT = new Color(0x25, 0x63, 0xEB);
+    private static final Color ORANGE = new Color(0xF5, 0x9E, 0x0B);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final Font TITRE = new Font(Font.HELVETICA, 20, Font.BOLD, VERT);
     private static final Font GRAS = new Font(Font.HELVETICA, 10, Font.BOLD);
@@ -89,9 +95,9 @@ public class DocumentsPdf {
         ByteArrayOutputStream sortie = new ByteArrayOutputStream();
         Document doc = new Document(PageSize.A4, 48, 48, 48, 48);
         try {
-            PdfWriter.getInstance(doc, sortie);
+            PdfWriter writer = PdfWriter.getInstance(doc, sortie);
             doc.open();
-            doc.add(new Paragraph("GILO", new Font(Font.HELVETICA, 12, Font.BOLD, VERT)));
+            doc.add(enTete(writer));
             Paragraph t = new Paragraph(titre, TITRE);
             t.setSpacingBefore(8);
             doc.add(t);
@@ -116,6 +122,48 @@ public class DocumentsPdf {
             }
         }
         return sortie.toByteArray();
+    }
+
+    /** En-tête : logo GILO suivi du nom de la marque. */
+    private static PdfPTable enTete(PdfWriter writer) throws Exception {
+        Image logo = Image.getInstance(logo(writer));
+        logo.scaleAbsolute(40, 40);
+        PdfPTable t = new PdfPTable(new float[] {1, 9});
+        t.setWidthPercentage(100);
+        PdfPCell image = new PdfPCell(logo, false);
+        image.setBorder(Rectangle.NO_BORDER);
+        image.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        t.addCell(image);
+        PdfPCell marque = new PdfPCell(new Phrase("G I L O", new Font(Font.HELVETICA, 18, Font.NORMAL, new Color(0x11, 0x18, 0x27))));
+        marque.setBorder(Rectangle.NO_BORDER);
+        marque.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        marque.setPaddingLeft(10);
+        t.addCell(marque);
+        return t;
+    }
+
+    /**
+     * Logo GILO dessiné en vectoriel (même tracé que l'application, repère 64 × 64) : carré bleu arrondi,
+     * « G-L » blanc et point orange. Le repère PDF ayant l'axe y vers le haut, y = 64 − y(SVG).
+     */
+    private static PdfTemplate logo(PdfWriter writer) {
+        PdfTemplate l = writer.getDirectContent().createTemplate(64, 64);
+        l.setColorFill(VERT);
+        l.roundRectangle(0, 0, 60, 60, 13);
+        l.fill();
+        // « G » : arc de cercle (centre 25,88 ; 35, rayon 14) de 30° à 330°, puis jambe du « L »
+        l.setColorStroke(Color.WHITE);
+        l.setLineWidth(5.5f);
+        l.setLineCap(PdfContentByte.LINE_CAP_ROUND);
+        l.setLineJoin(PdfContentByte.LINE_JOIN_ROUND);
+        l.arc(11.88f, 21, 39.88f, 49, 30, 300);
+        l.lineTo(38, 16);
+        l.lineTo(51, 16);
+        l.stroke();
+        l.setColorFill(ORANGE);
+        l.circle(56, 56, 7);
+        l.fill();
+        return l;
     }
 
     private static PdfPCell bloc(String titre, Partie p) {
