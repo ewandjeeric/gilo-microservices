@@ -40,7 +40,7 @@ public class DocumentsService {
         LogementResume l = logements.logement(f.getLogementId());
         return pdf.facture(f.getNumero(), f.getDateEmission(), f.getDateEcheance(), bailleur(l),
                 destinataire(f.getLocataireId(), f.getDestinataire()), designation(l), f.getPeriodeLibelle(),
-                f.getMontantDu(), f.getMontantPaye(), f.getStatut().name());
+                f.getMontantDu(), f.getMontantPaye(), libelle(f.getStatut()));
     }
 
     @Transactional(readOnly = true)
@@ -80,6 +80,17 @@ public class DocumentsService {
 
     private static String designation(LogementResume l) {
         return l.nom() + ", " + l.quartier() + ", " + l.ville();
+    }
+
+    /** Statut lisible sur le PDF (et non le nom technique, ex. PARTIELLEMENT_PAYEE). */
+    private static String libelle(StatutFacture s) {
+        return switch (s) {
+            case EMISE -> "Émise";
+            case PARTIELLEMENT_PAYEE -> "Partiellement payée";
+            case EN_RETARD -> "En retard";
+            case PAYEE -> "Payée";
+            case ANNULEE -> "Annulée";
+        };
     }
 
     private static String libelle(Paiement.Moyen m) {

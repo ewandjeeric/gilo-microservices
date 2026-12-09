@@ -9,7 +9,7 @@ import java.util.Locale;
 
 /**
  * Calcul des périodes de loyer et de leurs dates d'échéance. Règles pures, sans dépendance au
- * framework, testées unitairement.
+ * framework, testées unitairement. Une période est identifiée par son premier jour.
  */
 public final class CalendrierFacturation {
 
@@ -19,44 +19,71 @@ public final class CalendrierFacturation {
     private CalendrierFacturation() {
     }
 
-    /** Date d'échéance d'une période : le jour choisi, ramené au dernier jour pour les mois courts. */
-    public static LocalDate echeance(YearMonth debutPeriode, int jourEcheance) {
-        return debutPeriode.atDay(Math.min(jourEcheance, debutPeriode.lengthOfMonth()));
-    }
-
-    public static YearMonth periodeSuivante(YearMonth debutPeriode, int moisParPeriode) {
-        return debutPeriode.plusMonths(moisParPeriode);
+    /**
+     * Date d'échéance d'une période. En mois : le jour choisi, ramené au dernier jour pour les mois courts.
+     * En jours (hebdomadaire, journalière) : le loyer est dû le premier jour de la période.
+     */
+    public static LocalDate echeance(LocalDate debutPeriode, Cadence cadence, int jourEcheance) {
+        if (cadence.enJours()) {
+            return debutPeriode;
+        }
+        YearMonth m = YearMonth.from(debutPeriode);
+        return m.atDay(Math.min(jourEcheance, m.lengthOfMonth()));
     }
 
     /** Date à partir de laquelle la facture d'une période doit être émise. */
-    public static LocalDate dateEmission(YearMonth debutPeriode, int jourEcheance, int joursAvant) {
-        return echeance(debutPeriode, jourEcheance).minusDays(joursAvant);
+    public static LocalDate dateEmission(LocalDate debutPeriode, Cadence cadence, int jourEcheance, int joursAvant) {
+        return echeance(debutPeriode, cadence, jourEcheance).minusDays(cadence.joursEmissionAvant(joursAvant));
     }
 
     /**
      * Périodes dont la facture doit être émise aujourd'hui : à partir de la première période non
      * encore facturée, tant que leur date d'émission est atteinte.
      *
-     * @param premiereNonFacturee première période sans facture (mois de début de la location, ou période suivant la dernière facture)
+     * @param premiereNonFacturee premier jour de la première période sans facture
      */
-    public static List<YearMonth> periodesAEmettre(YearMonth premiereNonFacturee, int moisParPeriode, int jourEcheance,
+    public static List<LocalDate> periodesAEmettre(LocalDate premiereNonFacturee, Cadence cadence, int jourEcheance,
                                                    int joursAvant, LocalDate aujourdhui) {
-        List<YearMonth> resultat = new ArrayList<>();
-        YearMonth p = premiereNonFacturee;
-        while (!aujourdhui.isBefore(dateEmission(p, jourEcheance, joursAvant)) && resultat.size() < RATTRAPAGE_MAX) {
+        List<LocalDate> resultat = new ArrayList<>();
+        LocalDate p = premiereNonFacturee;
+        while (!aujourdhui.isBefore(dateEmission(p, cadence, jourEcheance, joursAvant))
+                && resultat.size() < RATTRAPAGE_MAX) {
             resultat.add(p);
-            p = periodeSuivante(p, moisParPeriode);
+            p = cadence.periodeSuivante(p);
         }
         return resultat;
     }
 
-    /** Libellé lisible : « novembre 2026 » ou « novembre 2026 – janvier 2027 ». */
-    public static String libelle(YearMonth debutPeriode, int moisParPeriode, Locale langue) {
-        String debut = mois(debutPeriode, langue);
-        if (moisParPeriode <= 1) {
+    /**
+     * Libellé lisible : « novembre 2026 », « novembre 2026 – janvier 2027 » (en mois),
+     * « 9 – 15 décembre 2026 », « 30 décembre 2026 – 5 janvier 2027 » (semaine) ou « 9 décembre 2026 » (jour).
+     */
+    public static String libelle(LocalDate debutPeriode, Cadence cadence, Locale langue) {
+        if (cadence.enJours()) {
+            LocalDate fin = cadence.finPeriode(debutPeriode);
+            if (fin.equals(debutPeriode)) {
+                return jour(debutPeriode, langue);
+            }
+            String debut = debutPeriode.getYear() != fin.getYear() ? jour(debutPeriode, langue)
+                    : debutPeriode.getMonth() != fin.getMonth()
+                    ? debutPeriode.getDayOfMonth() + " " + nomMois(debutPeriode, langue)
+                    : String.valueOf(debutPeriode.getDayOfMonth());
+            return debut + " – " + jour(fin, langue);
+        }
+        YearMonth m = YearMonth.from(debutPeriode);
+        String debut = mois(m, langue);
+        if (cadence.mois() <= 1) {
             return debut;
         }
-        return debut + " – " + mois(debutPeriode.plusMonths(moisParPeriode - 1L), langue);
+        return debut + " – " + mois(m.plusMonths(cadence.mois() - 1L), langue);
+    }
+
+    private static String jour(LocalDate d, Locale langue) {
+        return d.getDayOfMonth() + " " + nomMois(d, langue) + " " + d.getYear();
+    }
+
+    private static String nomMois(LocalDate d, Locale langue) {
+        return d.getMonth().getDisplayName(TextStyle.FULL_STANDALONE, langue);
     }
 
     private static String mois(YearMonth m, Locale langue) {

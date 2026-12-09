@@ -16,6 +16,7 @@ import jakarta.persistence.Version;
 
 import com.gilo.commun.erreur.ConflitException;
 import com.gilo.commun.erreur.RegleMetierException;
+import com.gilo.facturation.domaine.Cadence;
 import com.gilo.facturation.entite.StatutFacture;
 
 /**
@@ -53,6 +54,10 @@ public class Facture {
     @Column(nullable = false)
     private int moisParPeriode;
 
+    /** Durée de la période en jours (hebdomadaire : 7, journalière : 1) ; 0 pour une période en mois. */
+    @Column(nullable = false)
+    private int joursParPeriode;
+
     @Column(nullable = false)
     private String periodeLibelle;
 
@@ -85,7 +90,7 @@ public class Facture {
     }
 
     public Facture(String numero, UUID logementId, UUID locationId, UUID locataireId, String destinataire,
-            LocalDate periodeDebut, int moisParPeriode, String periodeLibelle, LocalDate dateEmission,
+            LocalDate periodeDebut, Cadence cadence, String periodeLibelle, LocalDate dateEmission,
             LocalDate dateEcheance, long montantDu, boolean anticipee) {
         if (montantDu <= 0) {
             throw new RegleMetierException("Le montant d'une facture doit être positif");
@@ -96,7 +101,8 @@ public class Facture {
         this.locataireId = locataireId;
         this.destinataire = destinataire;
         this.periodeDebut = periodeDebut;
-        this.moisParPeriode = moisParPeriode;
+        this.moisParPeriode = cadence.mois();
+        this.joursParPeriode = cadence.jours();
         this.periodeLibelle = periodeLibelle;
         this.dateEmission = dateEmission;
         this.dateEcheance = dateEcheance;
@@ -160,6 +166,8 @@ public class Facture {
     public String getDestinataire() { return destinataire; }
     public LocalDate getPeriodeDebut() { return periodeDebut; }
     public int getMoisParPeriode() { return moisParPeriode; }
+    public int getJoursParPeriode() { return joursParPeriode; }
+    public Cadence cadence() { return Cadence.enregistree(moisParPeriode, joursParPeriode); }
     public String getPeriodeLibelle() { return periodeLibelle; }
     public LocalDate getDateEmission() { return dateEmission; }
     public LocalDate getDateEcheance() { return dateEcheance; }

@@ -4,7 +4,6 @@ import com.gilo.facturation.entite.Facture;
 import com.gilo.facturation.repository.FactureRepository;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -24,6 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.gilo.commun.erreur.RegleMetierException;
 import com.gilo.commun.planification.VerrouPlanification;
 import com.gilo.commun.evenements.contrats.FactureEmise;
+import com.gilo.facturation.domaine.Cadence;
 import com.gilo.facturation.domaine.CalendrierFacturation;
 import com.gilo.facturation.service.LocationResume;
 import com.gilo.facturation.service.LogementResume;
@@ -102,9 +102,9 @@ public class EmissionService {
             return List.of();
         }
         int joursAvant = parametres.de(l.id()).getJoursEmissionAvant();
-        YearMonth premiere = premiereNonFacturee(l, location.get());
+        LocalDate premiere = premiereNonFacturee(l, location.get());
         List<Facture> emises = new ArrayList<>();
-        for (YearMonth p : CalendrierFacturation.periodesAEmettre(premiere, l.moisParPeriode(), l.jourEcheance(),
+        for (LocalDate p : CalendrierFacturation.periodesAEmettre(premiere, l.cadence(), l.jourEcheance(),
                 joursAvant, aujourdhui)) {
             emises.add(creer(l, location.get(), location.get().destinataire(), p, aujourdhui, false));
         }
@@ -113,34 +113,39 @@ public class EmissionService {
 
     /** Facture de la période suivant la dernière facturée, émise par anticipation. */
     Facture emettreAnticipee(LogementResume l, LocationResume location, String destinataire, LocalDate aujourdhui) {
-        YearMonth periode = location == null
-                ? factures.derniere(l.id()).map(f -> suivante(f, l)).orElse(YearMonth.from(aujourdhui))
+        LocalDate periode = location == null
+                ? factures.derniere(l.id()).map(EmissionService::suivante).orElse(l.cadence().debutPeriode(aujourdhui))
                 : premiereNonFacturee(l, location);
         return creer(l, location, destinataire, periode, aujourdhui, true);
     }
 
-    private YearMonth premiereNonFacturee(LogementResume l, LocationResume location) {
-        YearMonth debutLocation = YearMonth.from(location.debut());
-        return factures.derniere(l.id()).map(f -> suivante(f, l))
+    /**
+     * Premier jour de la première période sans facture : celle qui suit la dernière facture, ou à défaut celle
+     * du début de la location (1er du mois en mois, jour même en semaine ou en jour).
+     */
+    private LocalDate premiereNonFacturee(LogementResume l, LocationResume location) {
+        LocalDate debutLocation = l.cadence().debutPeriode(location.debut());
+        return factures.derniere(l.id()).map(EmissionService::suivante)
                 .filter(p -> !p.isBefore(debutLocation))
                 .orElse(debutLocation);
     }
 
-    private static YearMonth suivante(Facture f, LogementResume l) {
-        return YearMonth.from(f.getPeriodeDebut()).plusMonths(f.getMoisParPeriode());
+    /** Période qui suit une facture, selon la durée enregistrée sur cette facture. */
+    private static LocalDate suivante(Facture f) {
+        return f.cadence().periodeSuivante(f.getPeriodeDebut());
     }
 
-    private Facture creer(LogementResume l, LocationResume location, String destinataire, YearMonth periode,
+    private Facture creer(LogementResume l, LocationResume location, String destinataire, LocalDate periode,
                           LocalDate aujourdhui, boolean anticipee) {
-        if (factures.existsByLogementIdAndPeriodeDebutAndStatutNot(l.id(), periode.atDay(1),
+        if (factures.existsByLogementIdAndPeriodeDebutAndStatutNot(l.id(), periode,
                 com.gilo.facturation.entite.StatutFacture.ANNULEE)) {
-            throw new RegleMetierException("La période " + periode + " est déjà facturée");
+            throw new RegleMetierException("La période du " + periode + " est déjà facturée");
         }
-        int mois = l.moisParPeriode();
+        Cadence cadence = l.cadence();
         Facture f = new Facture(numerotation.facture(), l.id(), location == null ? null : location.id(),
-                location == null ? null : location.locataireId(), destinataire, periode.atDay(1), mois,
-                CalendrierFacturation.libelle(periode, mois, Locale.FRENCH), aujourdhui,
-                CalendrierFacturation.echeance(periode, l.jourEcheance()), l.loyer(), anticipee);
+                location == null ? null : location.locataireId(), destinataire, periode, cadence,
+                CalendrierFacturation.libelle(periode, cadence, Locale.FRENCH), aujourdhui,
+                CalendrierFacturation.echeance(periode, cadence, l.jourEcheance()), l.loyer(), anticipee);
         f.recalculer(aujourdhui, JOURS_AVANT_RETARD);
         f = factures.save(f);
         evenements.publier(new FactureEmise(f.getId(), l.id(), f.getLocataireId(), f.getNumero(),
