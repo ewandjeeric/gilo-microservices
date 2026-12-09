@@ -213,25 +213,19 @@ public class LogementService {
     }
 
     /**
-     * Lecture d'une photo : gestionnaire du logement, locataire actuel, porteur du lien de
-     * partage ou logement visible dans la recherche publique.
+     * Lecture d'une photo (utilisateur connecté) : gestionnaire du logement, locataire actuel, porteur du lien de
+     * partage (jeton du logement fourni) ou logement visible dans la recherche publique.
      */
     @Transactional(readOnly = true)
-    public Resource lirePhoto(UUID logementId, UUID photoId, UUID utilisateurId) {
+    public Resource lirePhoto(UUID logementId, UUID photoId, UUID utilisateurId, String jetonPartage) {
         Logement l = acces.charger(logementId);
         boolean locataire = locations.findByLogementIdAndStatut(logementId, Location.Statut.ACTIVE)
                 .map(x -> utilisateurId.equals(x.getLocataireId())).orElse(false);
-        if (!acces.peutGerer(l, utilisateurId) && !locataire && !l.visibleDansLaRecherche()) {
+        boolean porteurDuLien = jetonPartage != null && l.isActif() && jetonPartage.equals(l.getJetonPartage());
+        if (!acces.peutGerer(l, utilisateurId) && !locataire && !porteurDuLien && !l.visibleDansLaRecherche()) {
             throw new RessourceIntrouvableException("Photo introuvable");
         }
         return stockage.lire(photo(logementId, photoId).getChemin());
-    }
-
-    /** Lecture d'une photo par le porteur du lien de partage (route publique, sans compte). */
-    @Transactional(readOnly = true)
-    public Resource lirePhotoPartagee(String jeton, UUID photoId) {
-        Logement l = parJetonDePartage(jeton);
-        return stockage.lire(photo(l.getId(), photoId).getChemin());
     }
 
     private PhotoLogement photo(UUID logementId, UUID photoId) {

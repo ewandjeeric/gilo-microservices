@@ -65,9 +65,12 @@ class LogementController {
                        boolean actif, String role, String jetonPartage, List<PhotoVue> photos, LocationVue locationActive) {
     }
 
-    /** Vue publique d'un logement ouvert par lien de partage. */
+    /**
+     * Vue d'un logement ouvert par lien de partage. complet = false (personne non connectée) : seuls loyer et
+     * periodicite sont renseignés.
+     */
     record LogementPartageVue(UUID id, String nom, String ville, String quartier, Logement.Type type, long loyer,
-                              Periodicite periodicite, boolean libre, List<PhotoVue> photos) {
+                              Periodicite periodicite, Boolean libre, List<PhotoVue> photos, boolean complet) {
     }
 
     record AssociationLocataire(String contactLocataire, @Size(max = 120) String nomOccupant,
@@ -124,18 +127,20 @@ class LogementController {
         return vue(logements.reactiver(id, Identite.idCourant()), "BAILLEUR");
     }
 
+    /**
+     * Fiche d'un logement ouvert par lien de partage (route publique). Sans compte, seuls le loyer et sa périodicité
+     * sont visibles ; connecté, la personne voit tout le logement et ses photos.
+     */
     @GetMapping("/partage/{jeton}")
     LogementPartageVue parPartage(@PathVariable String jeton) {
         Logement l = logements.parJetonDePartage(jeton);
+        if (!Identite.estConnecte()) {
+            return new LogementPartageVue(null, null, null, null, null, l.getLoyer(), l.getPeriodicite(), null,
+                    List.of(), false);
+        }
         return new LogementPartageVue(l.getId(), l.getNom(), l.getVille(), l.getQuartier(), l.getType(), l.getLoyer(),
                 l.getPeriodicite(), l.getOccupation() == Logement.Occupation.LIBRE,
-                logements.photos(l.getId()).stream().map(PhotoVue::de).toList());
-    }
-
-    /** Photo d'un logement ouvert par lien de partage (route publique, comme la fiche). */
-    @GetMapping("/partage/{jeton}/photos/{photoId}")
-    ResponseEntity<Resource> lirePhotoPartagee(@PathVariable String jeton, @PathVariable UUID photoId) {
-        return image(logements.lirePhotoPartagee(jeton, photoId));
+                logements.photos(l.getId()).stream().map(PhotoVue::de).toList(), true);
     }
 
     // ---------- Photos ----------
@@ -147,8 +152,9 @@ class LogementController {
     }
 
     @GetMapping("/{id}/photos/{photoId}")
-    ResponseEntity<Resource> lirePhoto(@PathVariable UUID id, @PathVariable UUID photoId) {
-        return image(logements.lirePhoto(id, photoId, Identite.idCourant()));
+    ResponseEntity<Resource> lirePhoto(@PathVariable UUID id, @PathVariable UUID photoId,
+                                       @RequestParam(name = "jeton", required = false) String jeton) {
+        return image(logements.lirePhoto(id, photoId, Identite.idCourant(), jeton));
     }
 
     private static ResponseEntity<Resource> image(Resource r) {
