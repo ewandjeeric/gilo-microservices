@@ -14,7 +14,7 @@ import com.gilo.commun.evenements.contrats.PaiementEnregistre;
 import com.gilo.notifications.service.NotificationService.Portee;
 import com.gilo.commun.evenements.contrats.CodeVerificationDemande;
 
-import static com.gilo.notifications.service.Textes.fcfa;
+import static com.gilo.notifications.service.Textes.montant;
 import static com.gilo.notifications.service.Textes.message;
 
 /**
@@ -63,24 +63,26 @@ class EcouteurEvenements {
 
     @EcouteEvenement
     void factureEmise(FactureEmise e) {
+        String d = logements.logement(e.logementId()).devise();
         if (e.anticipee()) {
             return; // émise à la suite d'un paiement d'avance : le reçu suffit
         }
         var m = message("Nouvelle facture",
-                "Facture " + e.numero() + " – loyer " + e.periode() + " : " + fcfa(e.montant()) + ", à payer avant le " + DATE.format(e.dateEcheance()) + ".",
+                "Facture " + e.numero() + " – loyer " + e.periode() + " : " + montant(e.montant(), d) + ", à payer avant le " + DATE.format(e.dateEcheance()) + ".",
                 "New invoice",
-                "Invoice " + e.numero() + " – rent " + e.periode() + ": " + fcfa(e.montant()) + ", due " + DATE.format(e.dateEcheance()) + ".");
+                "Invoice " + e.numero() + " – rent " + e.periode() + ": " + montant(e.montant(), d) + ", due " + DATE.format(e.dateEcheance()) + ".");
         notifications.notifierUtilisateur(e.locataireId(), "FACTURE_EMISE", m, "facture:" + e.factureId(), Portee.APPLICATION_ET_PUSH);
     }
 
     @EcouteEvenement
     void paiement(PaiementEnregistre e) {
+        String d = logements.logement(e.logementId()).devise();
         String lien = "paiement:" + e.paiementId();
         String[] moyen = moyen(e.moyen());
-        String reste = e.resteAPayer() > 0 ? " Reste à payer : " + fcfa(e.resteAPayer()) + "." : " Vous êtes à jour.";
-        String remaining = e.resteAPayer() > 0 ? " Remaining balance: " + fcfa(e.resteAPayer()) + "." : " You are up to date.";
-        var m = message("Paiement reçu", "Paiement de " + fcfa(e.montant()) + moyen[0] + " enregistré (reçu " + e.numeroRecu() + ")." + reste,
-                "Payment received", "Payment of " + fcfa(e.montant()) + moyen[1] + " recorded (receipt " + e.numeroRecu() + ")." + remaining);
+        String reste = e.resteAPayer() > 0 ? " Reste à payer : " + montant(e.resteAPayer(), d) + "." : " Vous êtes à jour.";
+        String remaining = e.resteAPayer() > 0 ? " Remaining balance: " + montant(e.resteAPayer(), d) + "." : " You are up to date.";
+        var m = message("Paiement reçu", "Paiement de " + montant(e.montant(), d) + moyen[0] + " enregistré (reçu " + e.numeroRecu() + ")." + reste,
+                "Payment received", "Payment of " + montant(e.montant(), d) + moyen[1] + " recorded (receipt " + e.numeroRecu() + ")." + remaining);
         // Locataire : application et push s'il a un compte, sinon SMS à l'occupant (quel que soit le moyen de paiement)
         if (e.locataireId() != null) {
             notifications.notifierUtilisateur(e.locataireId(), "PAIEMENT_ENREGISTRE", m, lien, Portee.APPLICATION_ET_PUSH);
@@ -93,11 +95,11 @@ class EcouteurEvenements {
         String payeur = e.nomPayeur() == null || e.nomPayeur().isBlank() ? "" : " de " + e.nomPayeur();
         String payer = e.nomPayeur() == null || e.nomPayeur().isBlank() ? "" : " from " + e.nomPayeur();
         var g = message("Paiement reçu – " + l.nom(),
-                fcfa(e.montant()) + moyen[0] + payeur + " (reçu " + e.numeroRecu() + ")." + (e.resteAPayer() > 0
-                        ? " Reste dû sur le logement : " + fcfa(e.resteAPayer()) + "." : " Le logement est à jour."),
+                montant(e.montant(), d) + moyen[0] + payeur + " (reçu " + e.numeroRecu() + ")." + (e.resteAPayer() > 0
+                        ? " Reste dû sur le logement : " + montant(e.resteAPayer(), d) + "." : " Le logement est à jour."),
                 "Payment received – " + l.nom(),
-                fcfa(e.montant()) + moyen[1] + payer + " (receipt " + e.numeroRecu() + ")." + (e.resteAPayer() > 0
-                        ? " Balance due on the property: " + fcfa(e.resteAPayer()) + "." : " The property is up to date."));
+                montant(e.montant(), d) + moyen[1] + payer + " (receipt " + e.numeroRecu() + ")." + (e.resteAPayer() > 0
+                        ? " Balance due on the property: " + montant(e.resteAPayer(), d) + "." : " The property is up to date."));
         logements.gestionnaires(e.logementId()).stream().filter(id -> !id.equals(e.locataireId())).forEach(id ->
                 notifications.notifierUtilisateur(id, "PAIEMENT_ENREGISTRE", g, lien,
                         id.equals(e.enregistrePar()) ? Portee.APPLICATION : Portee.APPLICATION_ET_PUSH));
@@ -115,15 +117,17 @@ class EcouteurEvenements {
 
     @EcouteEvenement
     void paiementAnnule(PaiementAnnule e) {
-        var m = message("Paiement annulé", "Un paiement de " + fcfa(e.montant()) + " a été annulé. Motif : " + e.motif(),
-                "Payment cancelled", "A payment of " + fcfa(e.montant()) + " was cancelled. Reason: " + e.motif());
+        String d = logements.logement(e.logementId()).devise();
+        var m = message("Paiement annulé", "Un paiement de " + montant(e.montant(), d) + " a été annulé. Motif : " + e.motif(),
+                "Payment cancelled", "A payment of " + montant(e.montant(), d) + " was cancelled. Reason: " + e.motif());
         notifications.notifierUtilisateur(e.locataireId(), "PAIEMENT_ANNULE", m, "paiement:" + e.paiementId(), Portee.APPLICATION_ET_PUSH);
     }
 
     @EcouteEvenement(types = {AlerteFacture.RAPPEL, AlerteFacture.RELANCE_IMPAYE})
     void alerte(AlerteFacture e) {
+        String d = logements.logement(e.logementId()).devise();
         String date = DATE.format(e.dateEcheance());
-        String reste = fcfa(e.resteAPayer());
+        String reste = montant(e.resteAPayer(), d);
         var m = switch (e.type()) {
             case RAPPEL_AVANT -> message("Rappel de loyer", "Votre loyer " + e.periode() + " (" + reste + ") est à payer avant le " + date + ".",
                     "Rent reminder", "Your rent for " + e.periode() + " (" + reste + ") is due on " + date + ".");

@@ -25,8 +25,8 @@ public class LogementsLocaux {
 
     /** Si la copie n'est pas encore arrivée, le message parle simplement de « votre logement ». */
     public LogementResume logement(UUID logementId) {
-        return logements.findById(logementId).map(l -> new LogementResume(l.getId(), l.getBailleurId(), l.getNom()))
-                .orElse(new LogementResume(logementId, null, "votre logement"));
+        return logements.findById(logementId).map(l -> new LogementResume(l.getId(), l.getBailleurId(), l.getNom(), l.getDevise()))
+                .orElse(new LogementResume(logementId, null, "votre logement", null));
     }
 
     /** Bailleur puis collaborateurs actifs du logement. */

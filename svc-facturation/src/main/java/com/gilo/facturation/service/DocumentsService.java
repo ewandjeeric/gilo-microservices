@@ -40,7 +40,7 @@ public class DocumentsService {
         LogementResume l = logements.logement(f.getLogementId());
         return pdf.facture(f.getNumero(), f.getDateEmission(), f.getDateEcheance(), bailleur(l),
                 destinataire(f.getLocataireId(), f.getDestinataire()), designation(l), f.getPeriodeLibelle(),
-                f.getMontantDu(), f.getMontantPaye(), libelle(f.getStatut()));
+                f.getMontantDu(), f.getMontantPaye(), libelle(f.getStatut()), l.devise());
     }
 
     @Transactional(readOnly = true)
@@ -52,7 +52,7 @@ public class DocumentsService {
         LogementResume l = logements.logement(f.getLogementId());
         return pdf.quittance(f.getNumero(), f.getSoldeeLe(), bailleur(l),
                 destinataire(f.getLocataireId(), f.getDestinataire()), designation(l), f.getPeriodeLibelle(),
-                f.getMontantDu());
+                f.getMontantDu(), l.devise());
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +63,7 @@ public class DocumentsService {
                 destinataire(p.getLocataireId(), p.getNomPayeur()), designation(l),
                 p.getAffectations().stream().map(a -> new DocumentsPdf.Ligne(
                         "Facture " + a.getNumeroFacture() + " — " + a.getPeriodeLibelle(), a.getMontant())).toList(),
-                p.getMontant(), p.getStatut() == Paiement.Statut.ANNULE);
+                p.getMontant(), p.getStatut() == Paiement.Statut.ANNULE, l.devise());
     }
 
     private DocumentsPdf.Partie bailleur(LogementResume l) {

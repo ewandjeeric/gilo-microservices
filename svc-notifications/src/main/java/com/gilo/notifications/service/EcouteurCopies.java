@@ -46,7 +46,7 @@ class EcouteurCopies {
     @EcouteEvenement(types = {"LogementCree", "LogementModifie"})
     void logement(LogementInfos e) {
         LogementCopie l = logements.findById(e.logementId()).orElseGet(() -> new LogementCopie(e.logementId()));
-        l.mettreAJour(e.bailleurId(), e.nom());
+        l.mettreAJour(e.bailleurId(), e.nom(), e.devise());
         logements.save(l);
     }
 

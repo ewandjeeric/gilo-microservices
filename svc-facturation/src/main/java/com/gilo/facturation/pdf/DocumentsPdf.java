@@ -68,44 +68,46 @@ public class DocumentsPdf {
     private static final Font PETIT = new Font(Font.HELVETICA, 8, Font.NORMAL, GRIS);
 
     public byte[] facture(String numero, LocalDate emission, LocalDate echeance, Partie bailleur, Partie locataire,
-                          String logement, String periode, long montantDu, long montantPaye, String statut) {
+                          String logement, String periode, long montantDu, long montantPaye, String statut,
+                          String devise) {
         long reste = Math.max(0, montantDu - montantPaye);
         return document("FACTURE", numero, bailleur, locataire, statut,
                 List.of(new Info("Logement", logement), new Info("Période", periode),
                         new Info("Date d'émission", DATE.format(emission)), new Info("Date d'échéance", DATE.format(echeance)),
                         new Info("Statut", statut)),
-                tableau(List.of(new Ligne("Loyer — " + periode, montantDu)), "Total dû", montantDu),
-                List.of(new Info("Déjà payé", fcfa(montantPaye)), new Info("Reste à payer", fcfa(reste))),
-                new Recap("Déjà payé", fcfa(montantPaye), "RESTE À PAYER", fcfa(reste)), null);
+                tableau(List.of(new Ligne("Loyer — " + periode, montantDu)), "Total dû", montantDu, devise),
+                List.of(new Info("Déjà payé", montant(montantPaye, devise)), new Info("Reste à payer", montant(reste, devise))),
+                new Recap("Déjà payé", montant(montantPaye, devise), "RESTE À PAYER", montant(reste, devise)), null, devise);
     }
 
     public byte[] recu(String numero, LocalDate date, String moyen, Partie bailleur, Partie payeur, String logement,
-                       List<Ligne> affectations, long montant, boolean annule) {
+                       List<Ligne> affectations, long montant, boolean annule, String devise) {
         return document(annule ? "REÇU (ANNULÉ)" : "REÇU", numero, bailleur, payeur, annule ? "Annulé" : "Payé",
                 List.of(new Info("Logement", logement), new Info("Date du paiement", DATE.format(date)),
                         new Info("Moyen", moyen)),
-                tableau(affectations, "Montant reçu", montant),
+                tableau(affectations, "Montant reçu", montant, devise),
                 List.of(),
-                new Recap("Moyen", moyen, "MONTANT REÇU", fcfa(montant)), null);
+                new Recap("Moyen", moyen, "MONTANT REÇU", montant(montant, devise)), null, devise);
     }
 
     public byte[] quittance(String numeroFacture, LocalDate soldeeLe, Partie bailleur, Partie locataire,
-                            String logement, String periode, long montant) {
+                            String logement, String periode, long montant, String devise) {
         Paragraph texte = new Paragraph("Je soussigné(e) " + bailleur.nom() + ", bailleur du logement « " + logement
-                + " », déclare avoir reçu de " + locataire.nom() + " la somme de " + fcfa(montant)
+                + " », déclare avoir reçu de " + locataire.nom() + " la somme de " + montant(montant, devise)
                 + " au titre du loyer de la période " + periode + ", et lui en donne quittance, sous réserve de "
                 + "tous mes droits.", NORMAL);
         texte.setLeading(16);
         return document("QUITTANCE", numeroFacture, bailleur, locataire, "Soldée",
                 List.of(new Info("Logement", logement), new Info("Période", periode),
                         new Info("Soldée le", soldeeLe == null ? "—" : DATE.format(soldeeLe))),
-                null, List.of(), new Recap(null, null, "MONTANT ACQUITTÉ", fcfa(montant)), texte);
+                null, List.of(), new Recap(null, null, "MONTANT ACQUITTÉ", montant(montant, devise)), texte, devise);
     }
 
     // ---------- Mise en page commune ----------
 
     private byte[] document(String titre, String numero, Partie emetteur, Partie destinataire, String statut,
-                            List<Info> infos, PdfPTable tableau, List<Info> resume, Recap recap, Paragraph texte) {
+                            List<Info> infos, PdfPTable tableau, List<Info> resume, Recap recap, Paragraph texte,
+                            String devise) {
         ByteArrayOutputStream sortie = new ByteArrayOutputStream();
         Document doc = new Document(PageSize.A4, 42, 42, 36, 40);
         try {
@@ -122,7 +124,7 @@ public class DocumentsPdf {
             if (tableau != null) {
                 doc.add(tableau);
             }
-            doc.add(pied(resume, recap));
+            doc.add(pied(resume, recap, devise));
         } catch (Exception e) {
             throw new IllegalStateException("Génération PDF impossible", e);
         } finally {
@@ -249,7 +251,7 @@ public class DocumentsPdf {
         return new Color[] {new Color(0xDB, 0xEA, 0xFE), BLEU_FONCE};
     }
 
-    private static PdfPTable tableau(List<Ligne> lignes, String libelleTotal, long total) {
+    private static PdfPTable tableau(List<Ligne> lignes, String libelleTotal, long total, String devise) {
         PdfPTable t = new PdfPTable(new float[] {3.8f, 1.2f});
         t.setWidthPercentage(100);
         t.setSpacingAfter(22);
@@ -257,10 +259,10 @@ public class DocumentsPdf {
         t.addCell(entete("Montant"));
         for (Ligne l : lignes) {
             t.addCell(cellule(l.libelle(), NORMAL, Element.ALIGN_LEFT));
-            t.addCell(cellule(fcfa(l.montant()), NORMAL, Element.ALIGN_RIGHT));
+            t.addCell(cellule(montant(l.montant(), devise), NORMAL, Element.ALIGN_RIGHT));
         }
         t.addCell(cellule(libelleTotal, GRAS, Element.ALIGN_LEFT));
-        t.addCell(cellule(fcfa(total), GRAS, Element.ALIGN_RIGHT));
+        t.addCell(cellule(montant(total, devise), GRAS, Element.ALIGN_RIGHT));
         return t;
     }
 
@@ -284,7 +286,7 @@ public class DocumentsPdf {
     }
 
     /** Bas de page : résumé et mention à gauche, encadré du montant à retenir à droite. */
-    private static PdfPTable pied(List<Info> resume, Recap recap) {
+    private static PdfPTable pied(List<Info> resume, Recap recap, String devise) {
         PdfPTable t = new PdfPTable(new float[] {5.2f, 4.8f});
         t.setWidthPercentage(100);
         PdfPCell gauche = sansBord(new PdfPCell());
@@ -294,7 +296,7 @@ public class DocumentsPdf {
             p.setLeading(16);
             gauche.addElement(p);
         }
-        Paragraph mention = new Paragraph("Document généré par GILO. Montants en francs CFA (XAF).", PETIT);
+        Paragraph mention = new Paragraph("Document généré par GILO. Montants en " + nomDevise(devise) + ".", PETIT);
         mention.setSpacingBefore(resume.isEmpty() ? 0 : 14);
         gauche.addElement(mention);
         t.addCell(gauche);
@@ -373,9 +375,44 @@ public class DocumentsPdf {
     }
 
     public static String fcfa(long montant) {
+        return montant(montant, "XAF");
+    }
+
+    /** Symbole affiché après le montant. Le naira s'écrit « NGN » : la police Helvetica du PDF n'a pas le signe ₦. */
+    /** Devise en toutes lettres pour la mention du pied de page. */
+    static String nomDevise(String devise) {
+        if (devise == null) {
+            return "francs CFA (XAF)";
+        }
+        return switch (devise) {
+            case "XAF" -> "francs CFA (XAF)";
+            case "XOF" -> "francs CFA (XOF)";
+            case "NGN" -> "nairas (NGN)";
+            case "EUR" -> "euros (EUR)";
+            case "USD" -> "dollars US (USD)";
+            case "GBP" -> "livres sterling (GBP)";
+            default -> devise;
+        };
+    }
+
+    public static String symbole(String devise) {
+        if (devise == null) {
+            return "FCFA";
+        }
+        return switch (devise) {
+            case "XAF", "XOF" -> "FCFA";
+            case "EUR" -> "€";
+            case "USD" -> "$";
+            case "GBP" -> "£";
+            default -> devise;
+        };
+    }
+
+    /** Montant suivi du symbole de la devise (code ISO 4217) : « 75 000 FCFA », « 450 € ». Sans devise, le franc CFA. */
+    public static String montant(long montant, String devise) {
         // Espaces fines insécables (U+202F) et insécables (U+00A0) du format français remplacées par des espaces simples.
         return NumberFormat.getIntegerInstance(Locale.FRANCE).format(montant).replace('\u202f', ' ')
-                .replace('\u00a0', ' ') + " FCFA";
+                .replace('\u00a0', ' ') + " " + symbole(devise);
     }
 
 }
