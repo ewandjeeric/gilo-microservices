@@ -1,6 +1,5 @@
 package com.gilo.utilisateurs.entite;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -28,7 +27,6 @@ public class Utilisateur {
     public enum Theme { CLAIR, SOMBRE }
 
     public static final int ECHECS_MAX = 5;
-    public static final Duration DUREE_VERROU = Duration.ofMinutes(15);
 
     @Id
     private UUID id;
@@ -76,7 +74,12 @@ public class Utilisateur {
     @Column(nullable = false)
     private int echecsConnexion;
 
+    /** Ancien verrou temporaire (15 min) : plus posé, encore respecté pour les comptes verrouillés avant. */
     private Instant verrouilleJusqua;
+
+    /** Bloqué après {@link #ECHECS_MAX} mots de passe faux, jusqu'à ce qu'un nouveau mot de passe soit défini. */
+    @Column(nullable = false)
+    private boolean bloque;
 
     /** Secret TOTP chiffré (AES-GCM) ; vide tant que le MFA n'a jamais été configuré. */
     private String mfaSecretChiffre;
@@ -119,14 +122,14 @@ public class Utilisateur {
     }
 
     public boolean estVerrouille(Instant maintenant) {
-        return verrouilleJusqua != null && maintenant.isBefore(verrouilleJusqua);
+        return bloque || verrouilleJusqua != null && maintenant.isBefore(verrouilleJusqua);
     }
 
-    /** Échec de connexion ; au cinquième, le compte est verrouillé 15 minutes. */
+    /** Échec de connexion ; au cinquième, le compte est bloqué jusqu'à la réinitialisation du mot de passe. */
     public boolean echecConnexion(Instant maintenant) {
         echecsConnexion++;
         if (echecsConnexion >= ECHECS_MAX) {
-            verrouilleJusqua = maintenant.plus(DUREE_VERROU);
+            bloque = true;
             echecsConnexion = 0;
             return true;
         }
@@ -144,6 +147,7 @@ public class Utilisateur {
         this.motDePasseModifieLe = maintenant;
         this.echecsConnexion = 0;
         this.verrouilleJusqua = null;
+        this.bloque = false;
     }
 
     public void modifierProfil(String prenom, String nom, String ville, String quartier, String langue, Theme theme) {

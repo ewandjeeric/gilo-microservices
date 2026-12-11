@@ -21,8 +21,8 @@ import com.gilo.utilisateurs.repository.DefiMfaRepository;
 import com.gilo.utilisateurs.repository.UtilisateurRepository;
 
 /**
- * Connexion par identifiant (téléphone ou e-mail) et mot de passe, avec verrouillage après cinq
- * échecs et, si l'utilisateur l'a activé, second facteur TOTP.
+ * Connexion par identifiant (téléphone ou e-mail) et mot de passe, avec blocage après cinq
+ * échecs (jusqu'à la réinitialisation du mot de passe) et, si l'utilisateur l'a activé, second facteur TOTP.
  */
 @Service
 public class ConnexionService {
@@ -32,6 +32,9 @@ public class ConnexionService {
     }
 
     private static final String MESSAGE = "Identifiant ou mot de passe incorrect";
+    /** Compte bloqué : à la cinquième erreur puis à chaque essai, jusqu'au nouveau mot de passe. */
+    static final String BLOQUE = "Compte bloqué après 5 tentatives échouées. "
+            + "Utilisez « Mot de passe oublié » pour le débloquer.";
     private static final Duration DUREE_DEFI = Duration.ofMinutes(5);
 
     private final UtilisateurRepository utilisateurs;
@@ -66,11 +69,12 @@ public class ConnexionService {
         }
         Utilisateur u = trouve.get();
         if (u.estVerrouille(maintenant)) {
-            throw new TropDeDemandesException("Trop de tentatives : compte bloqué pendant 15 minutes");
+            throw new TropDeDemandesException(BLOQUE);
         }
         if (motDePasse == null || !encodeur.matches(motDePasse, u.getMotDePasseHache())) {
             if (u.echecConnexion(maintenant)) {
                 journal.tracer(u.getId(), "VERROUILLAGE_COMPTE", "utilisateur:" + u.getId(), null);
+                throw new TropDeDemandesException(BLOQUE);
             }
             throw new AuthentificationRefuseeException(MESSAGE);
         }
