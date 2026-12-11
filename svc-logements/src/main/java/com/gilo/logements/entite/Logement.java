@@ -48,9 +48,13 @@ public class Logement {
     @Column(nullable = false)
     private Type type;
 
-    /** Montant du loyer par période, en FCFA. */
+    /** Montant du loyer par période, dans la devise du logement. */
     @Column(nullable = false)
     private long loyer;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 3)
+    private Devise devise = Devise.XAF;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -81,15 +85,16 @@ public class Logement {
     }
 
     public Logement(UUID bailleurId, String nom, String ville, String quartier, Type type, long loyer,
-                    Periodicite periodicite, int jourEcheance, String jetonPartage, Instant creeLe) {
+                    Periodicite periodicite, int jourEcheance, Devise devise, String jetonPartage, Instant creeLe) {
         this.bailleurId = bailleurId;
         this.jetonPartage = jetonPartage;
         this.creeLe = creeLe;
-        modifier(nom, ville, quartier, type, loyer, periodicite, jourEcheance);
+        modifier(nom, ville, quartier, type, loyer, periodicite, jourEcheance, devise);
     }
 
     public void modifier(String nom, String ville, String quartier, Type type, Long loyer,
-                         Periodicite periodicite, Integer jourEcheance) {
+                         Periodicite periodicite, Integer jourEcheance, Devise devise) {
+        if (devise != null) this.devise = devise;
         if (nom != null) this.nom = nom;
         if (ville != null) this.ville = ville;
         if (quartier != null) this.quartier = quartier;
@@ -122,7 +127,7 @@ public class Logement {
     /** État transmis aux autres services (événements LogementCree et LogementModifie). */
     public LogementInfos infos() {
         return new LogementInfos(id, bailleurId, nom, ville, quartier, loyer, periodicite.name(), periodicite.mois(),
-                jourEcheance, actif, occupation == Occupation.OCCUPE);
+                jourEcheance, actif, occupation == Occupation.OCCUPE, devise.name());
     }
 
     public UUID getId() { return id; }
@@ -132,6 +137,7 @@ public class Logement {
     public String getQuartier() { return quartier; }
     public Type getType() { return type; }
     public long getLoyer() { return loyer; }
+    public Devise getDevise() { return devise; }
     public Periodicite getPeriodicite() { return periodicite; }
     public int getJourEcheance() { return jourEcheance; }
     public Occupation getOccupation() { return occupation; }
