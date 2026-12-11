@@ -14,7 +14,9 @@ import com.gilo.commun.securite.Identite;
 import com.gilo.logements.entite.Logement;
 import com.gilo.logements.repository.LogementRepository;
 import com.gilo.logements.entite.Location;
+import com.gilo.logements.entite.Periodicite;
 import com.gilo.logements.service.LocationService;
+import com.gilo.logements.service.LogementService;
 
 @RestController
 class LocationController {
@@ -22,16 +24,23 @@ class LocationController {
     record FinLocation(LocalDate date) {
     }
 
+    /**
+     * Location vue par le locataire. Les photos ne sont fournies que pour la location en cours (seul le locataire
+     * actuel peut les lire).
+     */
     record MaLocationVue(UUID locationId, UUID logementId, String logement, String ville, String quartier,
-                         long loyer, LocalDate debut, LocalDate fin, Location.Statut statut) {
+                         long loyer, LocalDate debut, LocalDate fin, Location.Statut statut, Logement.Type type,
+                         Periodicite periodicite, int jourEcheance, List<LogementController.PhotoVue> photos) {
     }
 
     private final LocationService locations;
     private final LogementRepository logements;
+    private final LogementService service;
 
-    LocationController(LocationService locations, LogementRepository logements) {
+    LocationController(LocationService locations, LogementRepository logements, LogementService service) {
         this.locations = locations;
         this.logements = logements;
+        this.service = service;
     }
 
     /** Départ du locataire : par le locataire lui-même ou par un gestionnaire du logement. */
@@ -48,7 +57,10 @@ class LocationController {
 
     private MaLocationVue vue(Location l) {
         Logement lg = logements.findById(l.getLogementId()).orElseThrow();
+        List<LogementController.PhotoVue> photos = l.getStatut() == Location.Statut.ACTIVE
+                ? service.photos(lg.getId()).stream().map(LogementController.PhotoVue::de).toList()
+                : List.of();
         return new MaLocationVue(l.getId(), lg.getId(), lg.getNom(), lg.getVille(), lg.getQuartier(), lg.getLoyer(),
-                l.getDebut(), l.getFin(), l.getStatut());
+                l.getDebut(), l.getFin(), l.getStatut(), lg.getType(), lg.getPeriodicite(), lg.getJourEcheance(), photos);
     }
 }
