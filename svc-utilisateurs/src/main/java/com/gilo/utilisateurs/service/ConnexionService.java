@@ -32,6 +32,9 @@ public class ConnexionService {
     }
 
     private static final String MESSAGE = "Identifiant ou mot de passe incorrect";
+    /** Compte bloqué : à la cinquième erreur puis à chaque essai tant que le blocage dure. */
+    static final String BLOQUE = "Compte bloqué pendant 15 minutes après 5 tentatives échouées. "
+            + "Réessayez plus tard ou utilisez « Mot de passe oublié ».";
     private static final Duration DUREE_DEFI = Duration.ofMinutes(5);
 
     private final UtilisateurRepository utilisateurs;
@@ -66,11 +69,12 @@ public class ConnexionService {
         }
         Utilisateur u = trouve.get();
         if (u.estVerrouille(maintenant)) {
-            throw new TropDeDemandesException("Trop de tentatives : compte bloqué pendant 15 minutes");
+            throw new TropDeDemandesException(BLOQUE);
         }
         if (motDePasse == null || !encodeur.matches(motDePasse, u.getMotDePasseHache())) {
             if (u.echecConnexion(maintenant)) {
                 journal.tracer(u.getId(), "VERROUILLAGE_COMPTE", "utilisateur:" + u.getId(), null);
+                throw new TropDeDemandesException(BLOQUE);
             }
             throw new AuthentificationRefuseeException(MESSAGE);
         }
