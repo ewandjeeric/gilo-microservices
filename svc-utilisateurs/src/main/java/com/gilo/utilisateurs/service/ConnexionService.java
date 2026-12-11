@@ -21,8 +21,8 @@ import com.gilo.utilisateurs.repository.DefiMfaRepository;
 import com.gilo.utilisateurs.repository.UtilisateurRepository;
 
 /**
- * Connexion par identifiant (téléphone ou e-mail) et mot de passe, avec verrouillage après cinq
- * échecs et, si l'utilisateur l'a activé, second facteur TOTP.
+ * Connexion par identifiant (téléphone ou e-mail) et mot de passe, avec blocage après cinq
+ * échecs (jusqu'à la réinitialisation du mot de passe) et, si l'utilisateur l'a activé, second facteur TOTP.
  */
 @Service
 public class ConnexionService {
@@ -32,9 +32,9 @@ public class ConnexionService {
     }
 
     private static final String MESSAGE = "Identifiant ou mot de passe incorrect";
-    /** Compte bloqué : à la cinquième erreur puis à chaque essai tant que le blocage dure. */
-    static final String BLOQUE = "Compte bloqué pendant 15 minutes après 5 tentatives échouées. "
-            + "Réessayez plus tard ou utilisez « Mot de passe oublié ».";
+    /** Compte bloqué : à la cinquième erreur puis à chaque essai, jusqu'au nouveau mot de passe. */
+    static final String BLOQUE = "Compte bloqué après 5 tentatives échouées. "
+            + "Utilisez « Mot de passe oublié » pour le débloquer.";
     private static final Duration DUREE_DEFI = Duration.ofMinutes(5);
 
     private final UtilisateurRepository utilisateurs;

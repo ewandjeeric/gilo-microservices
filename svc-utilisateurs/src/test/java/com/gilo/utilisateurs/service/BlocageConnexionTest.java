@@ -25,7 +25,7 @@ import com.gilo.utilisateurs.entite.Utilisateur;
 import com.gilo.utilisateurs.repository.DefiMfaRepository;
 import com.gilo.utilisateurs.repository.UtilisateurRepository;
 
-/** Cinq mots de passe faux bloquent le compte 15 minutes, même au bon mot de passe ensuite. */
+/** Cinq mots de passe faux bloquent le compte jusqu'à ce qu'un nouveau mot de passe soit défini. */
 class BlocageConnexionTest {
 
     private static final String TEL = "+237690112233";
@@ -65,12 +65,10 @@ class BlocageConnexionTest {
         }
         TropDeDemandesException e = assertThrows(TropDeDemandesException.class, () -> s.connecter(TEL, "faux", "essai"));
         assertEquals(ConnexionService.BLOQUE, e.getMessage());
-        // Le bon mot de passe est refusé tant que dure le blocage…
+        // Le bon mot de passe reste refusé, même longtemps après : seul un nouveau mot de passe débloque.
         assertThrows(TropDeDemandesException.class, () -> s.connecter(TEL, "bon", "essai"));
         assertThrows(TropDeDemandesException.class,
-                () -> service(T0.plus(Duration.ofMinutes(14))).connecter(TEL, "bon", "essai"));
-        // … puis accepté une fois les 15 minutes passées.
-        assertDoesNotThrow(() -> service(T0.plus(Duration.ofMinutes(15))).connecter(TEL, "bon", "essai"));
+                () -> service(T0.plus(Duration.ofDays(30))).connecter(TEL, "bon", "essai"));
     }
 
     @Test
