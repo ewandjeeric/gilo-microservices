@@ -21,9 +21,26 @@ public final class Textes {
         return new Message(titreFr, texteFr, titreEn, texteEn);
     }
 
-    static String fcfa(long montant) {
+    /**
+     * Montant suivi du symbole de la devise du logement (code ISO 4217) : « 75 000 FCFA », « 450 € ». Sans devise
+     * (copie antérieure à son ajout), le franc CFA. Le naira s'écrit « NGN », lisible aussi par SMS.
+     */
+    static String montant(long montant, String devise) {
         return String.format(java.util.Locale.FRANCE, "%,d", montant).replace(' ', ' ').replace(' ', ' ')
-                + " FCFA";
+                + " " + symbole(devise);
+    }
+
+    static String symbole(String devise) {
+        if (devise == null) {
+            return "FCFA";
+        }
+        return switch (devise) {
+            case "XAF", "XOF" -> "FCFA";
+            case "EUR" -> "€";
+            case "USD" -> "$";
+            case "GBP" -> "£";
+            default -> devise;
+        };
     }
 
 }

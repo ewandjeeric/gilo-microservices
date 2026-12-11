@@ -14,6 +14,7 @@ import com.gilo.commun.securite.Identite;
 import com.gilo.logements.entite.Logement;
 import com.gilo.logements.repository.LogementRepository;
 import com.gilo.logements.entite.Location;
+import com.gilo.logements.entite.Devise;
 import com.gilo.logements.entite.Periodicite;
 import com.gilo.logements.service.LocationService;
 import com.gilo.logements.service.LogementService;
@@ -29,7 +30,7 @@ class LocationController {
      * actuel peut les lire).
      */
     record MaLocationVue(UUID locationId, UUID logementId, String logement, String ville, String quartier,
-                         long loyer, LocalDate debut, LocalDate fin, Location.Statut statut, Logement.Type type,
+                         long loyer, Devise devise, LocalDate debut, LocalDate fin, Location.Statut statut, Logement.Type type,
                          Periodicite periodicite, int jourEcheance, List<LogementController.PhotoVue> photos) {
     }
 
@@ -61,6 +62,6 @@ class LocationController {
                 ? service.photos(lg.getId()).stream().map(LogementController.PhotoVue::de).toList()
                 : List.of();
         return new MaLocationVue(l.getId(), lg.getId(), lg.getNom(), lg.getVille(), lg.getQuartier(), lg.getLoyer(),
-                l.getDebut(), l.getFin(), l.getStatut(), lg.getType(), lg.getPeriodicite(), lg.getJourEcheance(), photos);
+                lg.getDevise(), l.getDebut(), l.getFin(), l.getStatut(), lg.getType(), lg.getPeriodicite(), lg.getJourEcheance(), photos);
     }
 }

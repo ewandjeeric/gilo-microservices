@@ -33,6 +33,7 @@ import com.gilo.commun.stockage.Images;
 import com.gilo.commun.stockage.StockageFichiers;
 import com.gilo.commun.evenements.PublicateurEvenements;
 import com.gilo.commun.evenements.contrats.LogementSupprime;
+import com.gilo.logements.entite.Devise;
 import com.gilo.logements.entite.Periodicite;
 
 /** Enregistrement, modification, photos et retrait des logements (UC-02). */
@@ -42,7 +43,7 @@ public class LogementService {
     public static final int PHOTOS_MAX = 8;
 
     public record Saisie(String nom, String ville, String quartier, Logement.Type type, Long loyer,
-                         Periodicite periodicite, Integer jourEcheance, Boolean estPublic) {
+                         Periodicite periodicite, Integer jourEcheance, Boolean estPublic, Devise devise) {
     }
 
     private static final SecureRandom ALEATOIRE = new SecureRandom();
@@ -81,7 +82,7 @@ public class LogementService {
             throw new RegleMetierException("Nom, ville, quartier, type, loyer, périodicité et jour d'échéance sont obligatoires");
         }
         Logement l = new Logement(bailleurId, s.nom(), s.ville(), s.quartier(), s.type(), s.loyer(), s.periodicite(),
-                s.jourEcheance(), nouveauJeton(), Instant.now(horloge));
+                s.jourEcheance(), s.devise(), nouveauJeton(), Instant.now(horloge));
         // Privé par défaut (RG-3) : le statut public est un choix explicite du bailleur
         l.rendrePublic(Boolean.TRUE.equals(s.estPublic()));
         l = logements.save(l);
@@ -92,7 +93,7 @@ public class LogementService {
     @Transactional
     public Logement modifier(UUID logementId, UUID utilisateurId, Saisie s) {
         Logement l = acces.gestion(logementId, utilisateurId);
-        l.modifier(s.nom(), s.ville(), s.quartier(), s.type(), s.loyer(), s.periodicite(), s.jourEcheance());
+        l.modifier(s.nom(), s.ville(), s.quartier(), s.type(), s.loyer(), s.periodicite(), s.jourEcheance(), s.devise());
         if (s.estPublic() != null) {
             acces.bailleur(logementId, utilisateurId);
             l.rendrePublic(s.estPublic());

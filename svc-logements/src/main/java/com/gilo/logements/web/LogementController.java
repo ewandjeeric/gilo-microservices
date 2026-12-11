@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.gilo.commun.securite.Identite;
+import com.gilo.logements.entite.Devise;
 import com.gilo.logements.entite.Periodicite;
 import com.gilo.logements.entite.Location;
 import com.gilo.logements.service.LocationService;
@@ -40,9 +41,10 @@ class LogementController {
 
     record SaisieLogement(@Size(max = 120) String nom, @Size(max = 80) String ville, @Size(max = 80) String quartier,
                           Logement.Type type, @Positive Long loyer, Periodicite periodicite,
-                          @Min(1) @Max(31) Integer jourEcheance, Boolean estPublic) {
+                          @Min(1) @Max(31) Integer jourEcheance, Boolean estPublic, Devise devise) {
         LogementService.Saisie versSaisie() {
-            return new LogementService.Saisie(nom, ville, quartier, type, loyer, periodicite, jourEcheance, estPublic);
+            return new LogementService.Saisie(nom, ville, quartier, type, loyer, periodicite, jourEcheance, estPublic,
+                    devise);
         }
     }
 
@@ -60,7 +62,7 @@ class LogementController {
         }
     }
 
-    record LogementVue(UUID id, String nom, String ville, String quartier, Logement.Type type, long loyer,
+    record LogementVue(UUID id, String nom, String ville, String quartier, Logement.Type type, long loyer, Devise devise,
                        Periodicite periodicite, int jourEcheance, Logement.Occupation occupation, boolean estPublic,
                        boolean actif, String role, String jetonPartage, List<PhotoVue> photos, LocationVue locationActive) {
     }
@@ -70,7 +72,7 @@ class LogementController {
      * periodicite sont renseignés.
      */
     record LogementPartageVue(UUID id, String nom, String ville, String quartier, Logement.Type type, long loyer,
-                              Periodicite periodicite, Boolean libre, List<PhotoVue> photos, boolean complet) {
+                              Devise devise, Periodicite periodicite, Boolean libre, List<PhotoVue> photos, boolean complet) {
     }
 
     record AssociationLocataire(String contactLocataire, @Size(max = 120) String nomOccupant,
@@ -135,11 +137,11 @@ class LogementController {
     LogementPartageVue parPartage(@PathVariable String jeton) {
         Logement l = logements.parJetonDePartage(jeton);
         if (!Identite.estConnecte()) {
-            return new LogementPartageVue(null, null, null, null, null, l.getLoyer(), l.getPeriodicite(), null,
-                    List.of(), false);
+            return new LogementPartageVue(null, null, null, null, null, l.getLoyer(), l.getDevise(), l.getPeriodicite(),
+                    null, List.of(), false);
         }
         return new LogementPartageVue(l.getId(), l.getNom(), l.getVille(), l.getQuartier(), l.getType(), l.getLoyer(),
-                l.getPeriodicite(), l.getOccupation() == Logement.Occupation.LIBRE,
+                l.getDevise(), l.getPeriodicite(), l.getOccupation() == Logement.Occupation.LIBRE,
                 logements.photos(l.getId()).stream().map(PhotoVue::de).toList(), true);
     }
 
@@ -191,7 +193,7 @@ class LogementController {
     private LogementVue vue(Logement l, String role) {
         LocationVue active = locations.active(l.getId()).map(LocationVue::de).orElse(null);
         return new LogementVue(l.getId(), l.getNom(), l.getVille(), l.getQuartier(), l.getType(), l.getLoyer(),
-                l.getPeriodicite(), l.getJourEcheance(), l.getOccupation(), l.isEstPublic(), l.isActif(), role,
+                l.getDevise(), l.getPeriodicite(), l.getJourEcheance(), l.getOccupation(), l.isEstPublic(), l.isActif(), role,
                 "BAILLEUR".equals(role) ? l.getJetonPartage() : null,
                 logements.photos(l.getId()).stream().map(PhotoVue::de).toList(), active);
     }

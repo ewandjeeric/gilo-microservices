@@ -28,6 +28,10 @@ public class LogementCopie {
     @Column(nullable = false)
     private long loyer;
 
+    /** Devise du loyer (code ISO 4217). */
+    @Column(nullable = false, length = 3)
+    private String devise = "XAF";
+
     @Column(nullable = false)
     private String periodicite;
 
@@ -56,6 +60,7 @@ public class LogementCopie {
         this.ville = i.ville();
         this.quartier = i.quartier();
         this.loyer = i.loyer();
+        if (i.devise() != null) this.devise = i.devise(); // absente des événements publiés avant son ajout
         this.periodicite = i.periodicite();
         this.moisParPeriode = i.moisParPeriode();
         this.jourEcheance = i.jourEcheance();
@@ -65,7 +70,7 @@ public class LogementCopie {
 
     public LogementResume resume() {
         return new LogementResume(id, bailleurId, nom, ville, quartier, loyer, periodicite, moisParPeriode,
-                jourEcheance, occupe, actif);
+                jourEcheance, occupe, actif, devise);
     }
 
     public UUID getId() { return id; }
