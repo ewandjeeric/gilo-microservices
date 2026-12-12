@@ -104,3 +104,8 @@ gilo:
     journaliser-contenu: false
     tentatives-max: 3
     cron-relance: "0 */10 * * * *"
+    fcm:
+      # Notifications natives Android et iOS : chemin du fichier JSON du compte de service Firebase
+      # (console Firebase > Paramètres du projet > Comptes de service). Vide : simulation dans les journaux.
+      # Jamais dans le dépôt : variable GILO_FCM_COMPTE_SERVICE.
+      compte-service: ${GILO_FCM_COMPTE_SERVICE:}

@@ -12,6 +12,11 @@ public interface Expediteur {
 
     void envoyer(String destination, String titre, String message);
 
+    /** Avec le lien de la notification (ex. « facture:… ») : utile au push, ignoré par les autres canaux. */
+    default void envoyer(String destination, String titre, String message, String lien) {
+        envoyer(destination, titre, message);
+    }
+
     /** Vrai pour les expéditeurs qui se contentent de journaliser (développement). */
     default boolean simulation() {
         return false;

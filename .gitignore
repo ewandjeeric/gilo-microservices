@@ -7,3 +7,6 @@ donnees/
 
 # Valeurs locales (mots de passe, clés) : jamais versionnées
 application-local.yml
+
+# Compte de service Firebase (notifications natives) : jamais dans le dépôt
+*firebase-adminsdk*.json
