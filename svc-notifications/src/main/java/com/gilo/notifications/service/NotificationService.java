@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.gilo.commun.erreur.RessourceIntrouvableException;
 import com.gilo.commun.planification.VerrouPlanification;
 import com.gilo.notifications.service.envoi.Expediteur;
+import com.gilo.notifications.service.envoi.JetonPushInvalideException;
 
 /** Création, envoi et nouvelles tentatives des notifications. */
 @Service
@@ -138,8 +139,13 @@ public class NotificationService {
             return;
         }
         try {
-            e.envoyer(n.getContact(), n.getTitre(), n.getMessage());
+            e.envoyer(n.getContact(), n.getTitre(), n.getMessage(), n.getLien());
             n.reussite(Instant.now(horloge));
+        } catch (JetonPushInvalideException ex) {
+            // Application désinstallée ou jeton renouvelé : on oublie ce téléphone, sans nouvelle tentative
+            LOG.info("Jeton push périmé, appareil retiré ({})", n.getId());
+            appareils.findByJetonPush(n.getContact()).ifPresent(appareils::delete);
+            n.echec(ex.getMessage(), 0);
         } catch (RuntimeException ex) {
             LOG.warn("Échec d'envoi {} ({}) : {}", n.getId(), n.getCanal(), ex.getMessage());
             n.echec(ex.getMessage(), tentativesMax);
