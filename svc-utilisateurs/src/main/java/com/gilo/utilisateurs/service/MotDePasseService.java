@@ -47,8 +47,9 @@ public class MotDePasseService {
     public UUID demander(String identifiant) {
         return connexion.rechercher(identifiant)
                 .filter(u -> u.getStatut() == Utilisateur.Statut.ACTIF)
+                // Envoi au contact enregistré du compte (son indicatif), pas au numéro tel que saisi.
                 .map(u -> codes.envoyer(CodeVerification.Type.MOT_DE_PASSE_OUBLIE, u.getId(),
-                        Contacts.normaliser(identifiant), u.getLangue()).getId())
+                        Contacts.estEmail(identifiant) ? u.getEmail() : u.getTelephone(), u.getLangue()).getId())
                 .orElseGet(() -> codes.leurre(identifiant == null ? "" : identifiant).getId());
     }
 
