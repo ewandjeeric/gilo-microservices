@@ -3,6 +3,7 @@ package com.gilo.utilisateurs.service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -112,15 +113,33 @@ public class ConnexionService {
         return jetons.ouvrirSession(u, defi.getAppareil(), true);
     }
 
+    /**
+     * Compte désigné par un téléphone ou un e-mail (connexion, mot de passe oublié). Un numéro saisi sans
+     * indicatif est d'abord lu comme camerounais ; à défaut, on retient le seul compte dont le numéro se
+     * termine par ces chiffres : l'inscription enregistre l'indicatif du pays choisi (ex. +20 pour l'Égypte),
+     * que la connexion ne demande pas. Plusieurs comptes possibles : aucun, il faut alors saisir l'indicatif.
+     */
     Optional<Utilisateur> rechercher(String identifiant) {
         if (identifiant == null || identifiant.isBlank()) {
             return Optional.empty();
         }
+        Optional<Utilisateur> trouve;
         try {
             String c = Contacts.normaliser(identifiant);
-            return Contacts.estEmail(c) ? utilisateurs.findByEmail(c) : utilisateurs.findByTelephone(c);
+            trouve = Contacts.estEmail(c) ? utilisateurs.findByEmail(c) : utilisateurs.findByTelephone(c);
         } catch (IllegalArgumentException e) {
+            trouve = Optional.empty();
+        }
+        return trouve.isPresent() ? trouve : parNumeroNational(identifiant);
+    }
+
+    private Optional<Utilisateur> parNumeroNational(String identifiant) {
+        String brut = identifiant.replaceAll("[\\s.()-]", "");
+        if (Contacts.estEmail(brut) || brut.startsWith("+") || brut.startsWith("00") || !brut.matches("\\d{7,12}")) {
             return Optional.empty();
         }
+        // Le 0 initial (ex. 06 12 34 56 78 en France) disparaît du format international.
+        List<Utilisateur> candidats = utilisateurs.findByTelephoneEndingWith(brut.replaceFirst("^0+", ""));
+        return candidats.size() == 1 ? Optional.of(candidats.get(0)) : Optional.empty();
     }
 }

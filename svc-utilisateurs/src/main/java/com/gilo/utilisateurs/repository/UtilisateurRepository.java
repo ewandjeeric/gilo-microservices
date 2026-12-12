@@ -15,5 +15,8 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, UUID> 
 
     Optional<Utilisateur> findByEmail(String email);
 
+    /** Comptes dont le numéro (au format international) se termine par ces chiffres : numéro saisi sans indicatif. */
+    List<Utilisateur> findByTelephoneEndingWith(String chiffres);
+
     List<Utilisateur> findByStatutAndCreeLeBefore(Utilisateur.Statut statut, Instant avant);
 }
