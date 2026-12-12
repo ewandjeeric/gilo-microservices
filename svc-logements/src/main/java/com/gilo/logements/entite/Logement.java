@@ -21,7 +21,7 @@ import com.gilo.commun.evenements.contrats.LogementInfos;
 @Table(name = "logement")
 public class Logement {
 
-    public enum Type { STUDIO, APPARTEMENT, MAISON, CHAMBRE }
+    public enum Type { STUDIO, APPARTEMENT, MAISON, CHAMBRE, VILLA }
 
     public enum Occupation { LIBRE, OCCUPE }
 
